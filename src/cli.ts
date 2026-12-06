@@ -1,0 +1,43 @@
+import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
+import { setToken, deleteToken } from './auth/keychain.js';
+import { decodeJwtExp, isExpired } from './auth/jwt.js';
+
+export const REFRESH_HELP =
+  'Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, copy `user.apiToken`, then run `npx mpdx-mcp login`.';
+
+async function promptHidden(question: string): Promise<string> {
+  process.stdout.write(question);
+  const muted = new Writable({ write: (_c, _e, cb) => cb() });
+  const rl = createInterface({ input: process.stdin, output: muted, terminal: true });
+  const answer = await new Promise<string>((resolve) => rl.question('', resolve));
+  rl.close();
+  process.stdout.write('\n');
+  return answer.trim().replace(/^"|"$/g, '');
+}
+
+async function login(): Promise<void> {
+  console.log(REFRESH_HELP.replace(', then run `npx mpdx-mcp login`', ' and paste it below'));
+  const token = await promptHidden('MPDX API token: ');
+  if (!token) throw new Error('No token entered.');
+  if (isExpired(token)) throw new Error('That token has already expired. Copy a fresh one.');
+  await setToken(token);
+  const exp = decodeJwtExp(token);
+  console.log(`Saved to the Keychain.${exp ? ` It expires ${exp.toLocaleString()}.` : ''}`);
+}
+
+export type Command = (args: string[]) => Promise<void>;
+export const commands: Record<string, Command> = {
+  login: () => login(),
+  logout: async () => {
+    await deleteToken();
+    console.log('Token removed from the Keychain.');
+  },
+};
+
+export async function runCli(argv: string[]): Promise<void> {
+  const [name = 'serve', ...rest] = argv;
+  const cmd = commands[name];
+  if (!cmd) throw new Error(`Unknown command "${name}". Commands: ${Object.keys(commands).join(', ')}`);
+  await cmd(rest);
+}
