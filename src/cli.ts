@@ -4,6 +4,9 @@ import { setToken, deleteToken } from './auth/keychain.js';
 import { decodeJwtExp, isExpired } from './auth/jwt.js';
 import { REFRESH_HELP } from './api/client.js';
 import { fetchSchema } from './schemaFetch.js';
+import { serve } from './server.js';
+import { createClient } from './api/client.js';
+import { whoami } from './tools/account.js';
 
 
 
@@ -29,6 +32,8 @@ async function login(): Promise<void> {
 
 export type Command = (args: string[]) => Promise<void>;
 export const commands: Record<string, Command> = {
+  serve: () => serve(),
+  whoami: async () => console.log(JSON.stringify(await whoami(createClient()), null, 2)),
   login: () => login(),
   'fetch-schema': async () => console.log(`Wrote ${await fetchSchema()}`),
   logout: async () => {
