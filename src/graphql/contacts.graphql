@@ -1,0 +1,143 @@
+fragment AddressInfo on Address {
+  id
+  street
+  city
+  state
+  postalCode
+  country
+  primaryMailingAddress
+  historic
+  source
+  updatedAt
+}
+
+fragment ContactListItem on Contact {
+  id
+  name
+  status
+  pledgeAmount
+  pledgeFrequency
+  pledgeCurrency
+  tagList
+  lastDonation {
+    donationDate
+  }
+  primaryAddress {
+    ...AddressInfo
+  }
+}
+
+query SearchContacts($accountListId: ID!, $contactsFilter: ContactFilterSetInput, $after: String, $first: Int) {
+  contacts(accountListId: $accountListId, contactsFilter: $contactsFilter, after: $after, first: $first) {
+    nodes {
+      ...ContactListItem
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+fragment PersonDetail on Person {
+  id
+  contactId
+  firstName
+  lastName
+  title
+  suffix
+  deceased
+  optoutEnewsletter
+  updatedAt
+  emailAddresses(first: 25) {
+    nodes {
+      id
+      email
+      primary
+      historic
+      location
+      source
+      updatedAt
+    }
+  }
+  phoneNumbers(first: 25) {
+    nodes {
+      id
+      number
+      primary
+      historic
+      location
+      source
+      updatedAt
+    }
+  }
+}
+
+query ContactDetail($accountListId: ID!, $contactId: ID!) {
+  contact(accountListId: $accountListId, id: $contactId) {
+    id
+    name
+    status
+    source
+    createdAt
+    updatedAt
+    sendNewsletter
+    pledgeAmount
+    pledgeFrequency
+    pledgeCurrency
+    pledgeReceived
+    pledgeStartDate
+    likelyToGive
+    nextAsk
+    noAppeals
+    greeting
+    envelopeGreeting
+    notes
+    tagList
+    totalDonations
+    primaryAddress {
+      ...AddressInfo
+    }
+    addresses(first: 25) {
+      nodes {
+        ...AddressInfo
+      }
+    }
+    people(first: 25) {
+      nodes {
+        ...PersonDetail
+      }
+    }
+    contactDonorAccounts(first: 25) {
+      nodes {
+        donorAccount {
+          id
+          accountNumber
+          displayName
+        }
+      }
+    }
+    donations(first: 24) {
+      totalCount
+      nodes {
+        id
+        donationDate
+        amount {
+          amount
+          currency
+          convertedAmount
+          convertedCurrency
+        }
+        designationAccount {
+          id
+          name
+        }
+        appeal {
+          id
+          name
+        }
+      }
+    }
+  }
+}
