@@ -1,0 +1,161 @@
+fragment ContactBriefInfo on Contact {
+  id
+  name
+  status
+  source
+  createdAt
+  totalDonations
+  primaryAddress {
+    street
+    city
+    state
+    postalCode
+  }
+  people(first: 10) {
+    nodes {
+      firstName
+      lastName
+    }
+  }
+  donations(first: 1) {
+    totalCount
+  }
+}
+
+fragment PersonBriefInfo on Person {
+  id
+  contactId
+  firstName
+  lastName
+  emailAddresses(first: 10) {
+    nodes {
+      email
+    }
+  }
+  phoneNumbers(first: 10) {
+    nodes {
+      number
+    }
+  }
+}
+
+query ContactDuplicatePairs($accountListId: ID!, $after: String, $first: Int) {
+  contactDuplicates(accountListId: $accountListId, ignore: false, after: $after, first: $first) {
+    nodes {
+      id
+      reason
+      recordOne {
+        ...ContactBriefInfo
+      }
+      recordTwo {
+        ...ContactBriefInfo
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query PersonDuplicatePairs($accountListId: ID!, $after: String, $first: Int) {
+  personDuplicates(accountListId: $accountListId, ignore: false, after: $after, first: $first) {
+    nodes {
+      id
+      reason
+      recordOne {
+        ...PersonBriefInfo
+      }
+      recordTwo {
+        ...PersonBriefInfo
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query IssuePeople($accountListId: ID!, $peopleFilter: PersonFilterSetInput, $after: String, $first: Int) {
+  people(accountListId: $accountListId, peopleFilter: $peopleFilter, after: $after, first: $first) {
+    nodes {
+      id
+      contactId
+      firstName
+      lastName
+      emailAddresses(first: 25) {
+        nodes {
+          id
+          email
+          primary
+          historic
+          source
+          updatedAt
+        }
+      }
+      phoneNumbers(first: 25) {
+        nodes {
+          id
+          number
+          primary
+          historic
+          source
+          updatedAt
+        }
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query IssueContacts($accountListId: ID!, $contactsFilter: ContactFilterSetInput, $after: String, $first: Int) {
+  contacts(accountListId: $accountListId, contactsFilter: $contactsFilter, after: $after, first: $first) {
+    nodes {
+      id
+      name
+      status
+      sendNewsletter
+      pledgeAmount
+      pledgeCurrency
+      pledgeFrequency
+      suggestedChanges
+      addresses(first: 25) {
+        nodes {
+          id
+          street
+          city
+          state
+          postalCode
+          country
+          primaryMailingAddress
+          historic
+          source
+          updatedAt
+        }
+      }
+      people(first: 10) {
+        nodes {
+          id
+          firstName
+          lastName
+          optoutEnewsletter
+          primaryEmailAddress {
+            email
+          }
+        }
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
