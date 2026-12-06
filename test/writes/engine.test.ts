@@ -149,3 +149,6 @@ test('a change-log write failure does not mark an applied change as failed', asy
   expect(r.failed).toBeUndefined();
   expect(r.logErrors).toEqual(['disk full', 'disk full']);
 });
+
+test('rejects field batch editing the same record twice, naming it', async () =>
+  await expect(engine().preview('al', [e1('r1', 5), e1('r1', 6)])).rejects.toThrow(/r1.*combine/is));

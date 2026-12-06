@@ -52,13 +52,15 @@ export class WriteEngine {
     if (parsed.length > cap) {
       throw new Error(`Too many changes in one batch: ${parsed.length}. The limit is ${cap} ${isMerge ? 'merges' : 'field edits'}; split it up.`);
     }
-    if (isMerge) {
-      const seen = new Map<string, number>();
-      for (const p of parsed) for (const id of p.op.recordIds(p.parsed)) seen.set(id, (seen.get(id) ?? 0) + 1);
-      const dupes = [...seen].filter(([, n]) => n > 1).map(([id]) => id);
-      if (dupes.length) {
-        throw new Error(`These records appear in more than one merge pair: ${dupes.join(', ')}. Put chained merges in a follow-up batch.`);
-      }
+    const seen = new Map<string, number>();
+    for (const p of parsed) for (const id of p.op.recordIds(p.parsed)) seen.set(id, (seen.get(id) ?? 0) + 1);
+    const dupes = [...seen].filter(([, n]) => n > 1).map(([id]) => id);
+    if (dupes.length) {
+      throw new Error(
+        isMerge
+          ? `These records appear in more than one merge pair: ${dupes.join(', ')}. Put chained merges in a follow-up batch.`
+          : `These records are edited more than once: ${dupes.join(', ')}. Combine the changes for each record into one edit.`,
+      );
     }
 
     const prepared: Prepared[] = [];
@@ -106,7 +108,7 @@ export class WriteEngine {
       const p = pending.prepared[i];
       let response: unknown;
       try {
-        response = await p.op.apply(this.client, pending.accountListId, p.parsed);
+        response = await p.op.apply(this.client, pending.accountListId, p.parsed, p.snapshot);
       } catch (err) {
         result.failed = { item: p.item, error: err instanceof Error ? err.message : String(err) };
         result.notAttempted = pending.prepared.slice(i + 1).map((x) => x.item);

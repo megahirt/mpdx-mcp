@@ -1,0 +1,48 @@
+mutation UpdateContactFields($accountListId: ID!, $attributes: ContactUpdateInput!) {
+  updateContact(input: { accountListId: $accountListId, attributes: $attributes }) {
+    contact {
+      id
+      updatedAt
+    }
+  }
+}
+
+mutation UpdatePersonFields($accountListId: ID!, $attributes: PersonUpdateInput!) {
+  updatePerson(input: { accountListId: $accountListId, attributes: $attributes }) {
+    person {
+      id
+      updatedAt
+    }
+  }
+}
+
+mutation UpdateAddressFields($accountListId: ID!, $attributes: AddressUpdateInput!) {
+  updateAddress(input: { accountListId: $accountListId, attributes: $attributes }) {
+    address {
+      id
+      updatedAt
+    }
+  }
+}
+
+mutation CreateAddressFields($accountListId: ID!, $attributes: AddressCreateInput!) {
+  createAddress(input: { accountListId: $accountListId, attributes: $attributes }) {
+    address {
+      id
+    }
+  }
+}
+
+mutation DeleteAddressRecord($accountListId: ID!, $id: ID!) {
+  deleteAddress(input: { accountListId: $accountListId, id: $id }) {
+    id
+  }
+}
+
+mutation IgnoreDuplicate($id: ID!, $type: TypeEnum!) {
+  updateDuplicate(input: { id: $id, type: $type, attributes: { ignore: true } }) {
+    duplicate {
+      id
+    }
+  }
+}

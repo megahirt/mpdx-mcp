@@ -1,3 +1,4 @@
+import type { ZodRawShape } from 'zod';
 import type { GqlClient } from '../api/client.js';
 
 export type WriteKind =
@@ -11,6 +12,9 @@ export interface PreviewRow { recordId: string; label: string; field: string; be
 export interface WriteOp<I> {
   kind: WriteKind;
   isMerge: boolean;
+  /** Input schema, used for the tool's parameters. */
+  shape?: ZodRawShape;
+  description?: string;
   /** Validates and normalizes input; throws with a readable message on bad input. */
   parse(input: unknown): I;
   /** Record IDs this change touches (merge collision checks). */
@@ -18,7 +22,8 @@ export interface WriteOp<I> {
   /** Current state of everything the change touches; throws if a record no longer exists. */
   snapshot(c: GqlClient, accountListId: string, i: I): Promise<unknown>;
   preview(i: I, snap: unknown): PreviewRow[];
-  apply(c: GqlClient, accountListId: string, i: I): Promise<unknown>;
+  /** `snap` is the snapshot taken at preview time and re-verified unchanged just before applying. */
+  apply(c: GqlClient, accountListId: string, i: I, snap: unknown): Promise<unknown>;
 }
 
 export interface ApplyResult {
