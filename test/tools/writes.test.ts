@@ -20,6 +20,8 @@ async function connect() {
     ContactDetail: () => ({ contact }),
     UpdateContactFields: () => ({ updateContact: { contact: { id: 'c1' } } }),
     IgnoreDuplicate: () => ({ updateDuplicate: { duplicate: { id: 'd1' } } }),
+  ContactDuplicatePairs: () => ({ contactDuplicates: { nodes: [{ id: 'd1', reason: 'Similar names', recordOne: { id: 'x', name: 'X', people: { nodes: [] }, donations: { totalCount: 0 } }, recordTwo: { id: 'y', name: 'Y', people: { nodes: [] }, donations: { totalCount: 0 } } }], totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null } } }),
+  PersonDuplicatePairs: () => ({ personDuplicates: { nodes: [{ id: 'd1', reason: 'Similar names', recordOne: { id: 'p', firstName: 'A', emailAddresses: { nodes: [] }, phoneNumbers: { nodes: [] } }, recordTwo: { id: 'q', firstName: 'B', emailAddresses: { nodes: [] }, phoneNumbers: { nodes: [] } } }], totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null } } }),
   });
   const server = buildServer({ client: api });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -83,4 +85,13 @@ test('apply_batch with unknown id is an error and changes nothing', async () => 
   expect(a.isError).toBe(true);
   expect(a.text).toMatch(/fresh preview/);
   expect(api.calls).toHaveLength(0);
+});
+
+test('confirmationId together with other arguments is refused, nothing applied', async () => {
+  const { api, call } = await connect();
+  const p = await call('update_contact', { contactId: 'c1', changes: { status: 'ASK_IN_FUTURE' } });
+  const a = await call('update_contact', { confirmationId: p.json.confirmationId, changes: { status: 'NOT_INTERESTED' } });
+  expect(a.isError).toBe(true);
+  expect(a.text).toMatch(/only the confirmationId/);
+  expect(api.calls.some((c) => c.name === 'UpdateContactFields')).toBe(false);
 });

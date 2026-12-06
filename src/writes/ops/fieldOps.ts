@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GqlClient } from '../../api/client.js';
 import { op } from '../../graphql/ops.js';
 import { fetchContactSnapshot, type ContactSnapshot } from '../../tools/contacts.js';
+import { findContactDuplicates, findPersonDuplicates } from '../../tools/issues.js';
 import type { PreviewRow, WriteOp } from '../types.js';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -130,7 +131,13 @@ function personDiff(i: PersonEdit, person: any) {
 export const updatePersonOp: WriteOp<PersonEdit> = {
   kind: 'update_person', isMerge: false, shape: personShape,
   description: "Edit a person on a contact: names, deceased, newsletter opt-out, and their emails/phones (add without id; edit, set primary/historic/validValues, or destroy with id).",
-  parse: (input) => z.object(personShape).parse(input),
+  parse(input) {
+    const i = z.object(personShape).parse(input);
+    for (const e of [...(i.changes.emails ?? []), ...(i.changes.phones ?? [])]) {
+      if (!e.id && e.destroy) throw new Error('destroy needs the id of an existing email or phone.');
+    }
+    return i;
+  },
   recordIds: (i) => [i.personId],
   snapshot: (c, a, i) => personState(c, a, i),
   preview(i, person: any) {
@@ -165,8 +172,15 @@ export const updateAddressOp: WriteOp<AddressEdit> = {
   description: 'Add, edit, set primary/historic, mark valid, or delete (destroy) a contact mailing address.',
   parse(input) {
     const i = z.object(addressShape).parse(input);
-    if (!i.addressId && !i.changes.street) throw new Error('A new address needs street.');
-    if (!i.addressId && i.changes.destroy) throw new Error('destroy needs addressId.');
+    if (!i.addressId) {
+      if (i.changes.destroy) throw new Error('destroy needs addressId.');
+      if (!i.changes.street) throw new Error('A new address needs street.');
+      const unsupported = (['primaryMailingAddress', 'validValues'] as const).filter((k) => i.changes[k] !== undefined);
+      if (unsupported.length) {
+        throw new Error(`MPDX cannot set ${unsupported.join(' or ')} when creating an address. Create it first, then make a follow-up edit with its addressId.`);
+      }
+    }
+    if (i.changes.destroy === false) delete i.changes.destroy;
     return i;
   },
   recordIds: (i) => [i.addressId ?? i.contactId],
@@ -205,8 +219,13 @@ export const markNotDuplicateOp: WriteOp<DupEdit> = {
   description: 'Tell MPDX a detected duplicate pair is not a duplicate, so it stops suggesting it.',
   parse: (input) => z.object(dupShape).parse(input),
   recordIds: (i) => [i.duplicateId],
-  snapshot: async (_c, _a, i) => ({ ...i }),
-  preview: (i) => [{ recordId: i.duplicateId, label: `${i.type} duplicate pair`, field: 'not a duplicate', before: false, after: true }],
+  async snapshot(c, a, i) {
+    const list = i.type === 'contact' ? await findContactDuplicates(c, { accountListId: a }) : await findPersonDuplicates(c, { accountListId: a });
+    const pair = list.pairs.find((p) => p.duplicateId === i.duplicateId);
+    if (!pair) throw new Error(`Duplicate pair ${i.duplicateId} is no longer listed by MPDX.`);
+    return { reason: pair.reason, one: pair.recordOne.name, two: pair.recordTwo.name };
+  },
+  preview: (i, s: any) => [{ recordId: i.duplicateId, label: `"${s.one}" and "${s.two}" (${s.reason})`, field: 'not a duplicate', before: false, after: true }],
   apply: (c, _a, i) => c.request(op('IgnoreDuplicate'), { id: i.duplicateId, type: i.type === 'contact' ? 'Contact' : 'Person' }, 'IgnoreDuplicate'),
 };
 

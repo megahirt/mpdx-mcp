@@ -22,7 +22,8 @@ export async function paginateAll<N>(
       const truncated = nodes.length > cap || page.pageInfo.hasNextPage;
       return { nodes: nodes.slice(0, cap), totalCount, truncated };
     }
-    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return { nodes, totalCount, truncated: false };
+    if (!page.pageInfo.hasNextPage) return { nodes, totalCount, truncated: false };
+    if (!page.pageInfo.endCursor) return { nodes, totalCount, truncated: true };
     after = page.pageInfo.endCursor;
   }
 }

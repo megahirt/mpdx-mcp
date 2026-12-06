@@ -7,6 +7,7 @@ fragment AddressInfo on Address {
   country
   primaryMailingAddress
   historic
+  validValues
   source
   updatedAt
 }
@@ -56,6 +57,7 @@ fragment PersonDetail on Person {
       email
       primary
       historic
+      validValues
       location
       source
       updatedAt
@@ -67,6 +69,7 @@ fragment PersonDetail on Person {
       number
       primary
       historic
+      validValues
       location
       source
       updatedAt
@@ -79,6 +82,7 @@ query ContactDetail($accountListId: ID!, $contactId: ID!) {
     id
     name
     status
+    statusValid
     source
     createdAt
     updatedAt

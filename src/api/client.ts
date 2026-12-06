@@ -1,9 +1,13 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getToken as keychainGetToken } from '../auth/keychain.js';
 import { isExpired } from '../auth/jwt.js';
 
 export const DEFAULT_URL = 'https://api.mpdx.org/graphql';
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const LOGIN_COMMAND = `node ${resolve(projectRoot, 'dist', 'index.js')} login`;
 export const REFRESH_HELP =
-  'Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, copy `user.apiToken`, then run `npx mpdx-mcp login`.';
+  `Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, copy \`user.apiToken\`, then run \`${LOGIN_COMMAND}\` in a terminal.`;
 
 export class AuthError extends Error {
   constructor(reason = 'Your MPDX token is missing, expired or was rejected.') {

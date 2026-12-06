@@ -19,6 +19,8 @@ const client = () => fakeClient({
   CreateAddressFields: () => ({ createAddress: { address: { id: 'a2' } } }),
   DeleteAddressRecord: (v) => ({ deleteAddress: { id: v.id } }),
   IgnoreDuplicate: (v) => ({ updateDuplicate: { duplicate: { id: v.id } } }),
+  ContactDuplicatePairs: () => ({ contactDuplicates: { nodes: [{ id: 'd1', reason: 'Similar names', recordOne: { id: 'x', name: 'X', people: { nodes: [] }, donations: { totalCount: 0 } }, recordTwo: { id: 'y', name: 'Y', people: { nodes: [] }, donations: { totalCount: 0 } } }], totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null } } }),
+  PersonDuplicatePairs: () => ({ personDuplicates: { nodes: [{ id: 'd1', reason: 'Similar names', recordOne: { id: 'p', firstName: 'A', emailAddresses: { nodes: [] }, phoneNumbers: { nodes: [] } }, recordTwo: { id: 'q', firstName: 'B', emailAddresses: { nodes: [] }, phoneNumbers: { nodes: [] } } }], totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null } } }),
 });
 
 async function previewOf(op: any, input: any) {
@@ -95,4 +97,41 @@ test('mark_not_duplicate sends ignore true with the right type', async () => {
   const i = markNotDuplicateOp.parse({ type: 'person', duplicateId: 'd1' });
   await markNotDuplicateOp.apply(c, 'al', i, await markNotDuplicateOp.snapshot(c, 'al', i));
   expect(c.calls.at(-1)!.variables).toEqual({ id: 'd1', type: 'Person' });
+});
+
+// ---- final review fixes ----
+test('new address rejects primaryMailingAddress, validValues and destroy (create cannot set them)', () => {
+  for (const extra of [{ primaryMailingAddress: true }, { validValues: true }, { destroy: true }]) {
+    expect(() => updateAddressOp.parse({ contactId: 'c1', changes: { street: '2 Oak', ...extra } })).toThrow(/follow-up edit|addressId/);
+  }
+});
+
+test('new email or phone with destroy is rejected', () => {
+  expect(() => updatePersonOp.parse({ contactId: 'c1', personId: 'p1', changes: { emails: [{ email: 'a@b.c', destroy: true }] } })).toThrow(/destroy/);
+  expect(() => updatePersonOp.parse({ contactId: 'c1', personId: 'p1', changes: { phones: [{ number: '1', destroy: true }] } })).toThrow(/destroy/);
+});
+
+test('address edit with destroy:false does not send destroy', async () => {
+  const c = client();
+  const i = updateAddressOp.parse({ contactId: 'c1', addressId: 'a1', changes: { city: 'City', destroy: false } });
+  await updateAddressOp.apply(c, 'al', i, await updateAddressOp.snapshot(c, 'al', i));
+  expect(c.calls.at(-1)!.variables.attributes).toEqual({ id: 'a1', city: 'City' });
+});
+
+test('mark_not_duplicate preview names both records and the reason; missing pair fails', async () => {
+  const c = fakeClient({
+    ContactDuplicatePairs: () => ({ contactDuplicates: { nodes: [{ id: 'd1', reason: 'Similar names', recordOne: { id: 'x', name: 'Smith, J', people: { nodes: [] }, donations: { totalCount: 0 } }, recordTwo: { id: 'y', name: 'Smyth, J', people: { nodes: [] }, donations: { totalCount: 0 } } }], totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null } } }),
+  });
+  const i = markNotDuplicateOp.parse({ type: 'contact', duplicateId: 'd1' });
+  const rows = markNotDuplicateOp.preview(i, await markNotDuplicateOp.snapshot(c, 'al', i));
+  expect(rows).toEqual([{ recordId: 'd1', label: '"Smith, J" and "Smyth, J" (Similar names)', field: 'not a duplicate', before: false, after: true }]);
+  const gone = markNotDuplicateOp.parse({ type: 'contact', duplicateId: 'zz' });
+  await expect(markNotDuplicateOp.snapshot(c, 'al', gone)).rejects.toThrow(/zz/);
+});
+
+test('statusValid and validValues before-values come from MPDX, so unchanged values are rejected', async () => {
+  const c = fakeClient({ ContactDetail: () => ({ contact: { ...contact, statusValid: true } }) });
+  const i = updateContactOp.parse({ contactId: 'c1', changes: { statusValid: true } });
+  expect(() => updateContactOp.preview(i, null as any)).toThrow();
+  await expect(updateContactOp.snapshot(c, 'al', i).then((s) => updateContactOp.preview(i, s))).rejects.toThrow(/nothing to change/i);
 });

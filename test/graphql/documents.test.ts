@@ -20,3 +20,9 @@ test.each(files.length ? files : ['(none yet)'])('%s validates against checked-i
   const doc = readFileSync(join(graphqlDir(), f), 'utf8');
   expect(validate(loadSchema(), parse(doc)).map((e) => e.message)).toEqual([]);
 });
+
+test('edit snapshots fetch statusValid and validValues', () => {
+  const doc = readFileSync(join(graphqlDir(), 'contacts.graphql'), 'utf8');
+  expect(doc).toMatch(/statusValid/);
+  expect((doc.match(/validValues/g) ?? []).length).toBeGreaterThanOrEqual(3); // address, email, phone
+});

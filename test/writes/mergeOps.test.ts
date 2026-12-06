@@ -32,9 +32,9 @@ test('contact merge preview shows both sides and the cannot-undo note', async ()
   const c = api({ w: mk('w', 'Smith'), l: mk('l', 'Smyth') });
   const i = mergeContactsOp.parse({ winnerId: 'w', loserId: 'l' });
   const rows = mergeContactsOp.preview(i, await mergeContactsOp.snapshot(c, 'al', i));
-  expect(rows).toContainEqual({ recordId: 'l', label: 'Merge "Smyth" into "Smith" (kept)', field: 'name (merged in vs kept)', before: 'Smyth', after: 'Smith' });
-  expect(rows).toContainEqual(expect.objectContaining({ field: 'donations (merged in vs kept)', before: { count: 4, total: 500 }, after: { count: 4, total: 500 } }));
-  expect(rows).toContainEqual(expect.objectContaining({ field: 'emails (merged in vs kept)', before: ['l@x.org'], after: ['w@x.org'] }));
+  expect(rows).toContainEqual({ recordId: 'l', label: 'Merge "Smyth" into "Smith" (kept)', field: 'name', before: { mergedIn: 'Smyth' }, after: { kept: 'Smith' } });
+  expect(rows).toContainEqual(expect.objectContaining({ field: 'donations', before: { mergedIn: { count: 4, total: 500 } }, after: { kept: { count: 4, total: 500 } } }));
+  expect(rows).toContainEqual(expect.objectContaining({ field: 'emails', before: { mergedIn: ['l@x.org'] }, after: { kept: ['w@x.org'] } }));
   expect(rows.at(-1)).toEqual(expect.objectContaining({ field: 'note', after: 'MPDX decides how fields combine; this cannot be undone.' }));
 });
 
@@ -85,7 +85,18 @@ test('person merge: both people must be on the contact; applies mergePeople with
   await expect(mergePeopleOp.snapshot(c, 'al', bad)).rejects.toThrow(/p9/);
   const i = mergePeopleOp.parse({ contactId: 'c', winnerId: 'p2', loserId: 'p1' });
   const rows = mergePeopleOp.preview(i, await mergePeopleOp.snapshot(c, 'al', i));
-  expect(rows[0]).toEqual({ recordId: 'p1', label: 'Merge "Jon Smith" into "John Smith" (kept)', field: 'name (merged in vs kept)', before: 'Jon Smith', after: 'John Smith' });
+  expect(rows[0]).toEqual({ recordId: 'p1', label: 'Merge "Jon Smith" into "John Smith" (kept)', field: 'name', before: { mergedIn: 'Jon Smith' }, after: { kept: 'John Smith' } });
   await mergePeopleOp.apply(c, 'al', i, null);
   expect(c.calls.at(-1)!.variables).toEqual({ accountListId: 'al', winnerId: 'p2', loserIds: ['p1'] });
+});
+
+// ---- final review fixes ----
+test('merge rows label sides explicitly, include all addresses and the duplicate reason', async () => {
+  const w = mk('w', 'Smith', { addresses: { nodes: [{ id: 'a', street: '1 Main', city: 'Town' }, { id: 'b', street: '9 Elm', city: 'Ville' }] } });
+  const c = api({ w, l: mk('l', 'Smyth') });
+  const i = mergeContactsOp.parse({ winnerId: 'w', loserId: 'l', reason: 'Similar names' });
+  const rows = mergeContactsOp.preview(i, await mergeContactsOp.snapshot(c, 'al', i));
+  expect(rows[0]).toEqual({ recordId: 'l', label: 'Merge "Smyth" into "Smith" (kept)', field: 'duplicate reason', before: null, after: 'Similar names' });
+  expect(rows).toContainEqual(expect.objectContaining({ field: 'name', before: { mergedIn: 'Smyth' }, after: { kept: 'Smith' } }));
+  expect(rows).toContainEqual(expect.objectContaining({ field: 'addresses', after: { kept: ['1 Main, Town', '9 Elm, Ville'] } }));
 });

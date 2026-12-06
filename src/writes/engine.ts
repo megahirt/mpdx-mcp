@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { GqlClient } from '../api/client.js';
+import { AuthError, ApiError, type GqlClient } from '../api/client.js';
 import { appendChange, type ChangeLog } from './changeLog.js';
 import type { ApplyResult, PreviewRow, WriteItem, WriteKind, WriteOp } from './types.js';
 
@@ -92,37 +92,53 @@ export class WriteEngine {
     const changed: string[] = [];
     for (const p of pending.prepared) {
       const ids = p.op.recordIds(p.parsed).join(' + ');
+      let now: unknown;
       try {
-        const now = await p.op.snapshot(this.client, pending.accountListId, p.parsed);
-        if (fingerprint(now) !== p.fp) changed.push(ids);
+        now = await p.op.snapshot(this.client, pending.accountListId, p.parsed);
       } catch (err) {
+        // Sign-in and connection problems are not "the record changed": report them as they are and
+        // keep the confirmation so it can be applied after fixing the problem.
+        if (err instanceof AuthError || (err instanceof ApiError && !/not found/i.test(err.message))) {
+          this.pending.set(confirmationId, pending);
+          throw err;
+        }
         changed.push(`${ids} (${err instanceof Error ? err.message : String(err)})`);
+        continue;
       }
+      if (fingerprint(now) !== p.fp) changed.push(ids);
     }
     if (changed.length) {
       throw new Error(`Nothing was applied: these records changed or disappeared since the preview: ${changed.join('; ')}. ${FRESH}`);
     }
 
     const result: ApplyResult = { applied: [], notAttempted: [] };
+    const record = (p: Prepared, status: 'applied' | 'failed' | 'not_attempted', response: unknown, error?: string) => {
+      try {
+        this.log({
+          at: this.now().toISOString(), kind: p.item.kind, accountListId: pending.accountListId,
+          recordIds: p.op.recordIds(p.parsed), input: p.parsed, before: p.snapshot, after: p.rows, response, status,
+          ...(error ? { error } : {}),
+        });
+      } catch (err) {
+        (result.logErrors ??= []).push(err instanceof Error ? err.message : String(err));
+      }
+    };
     for (let i = 0; i < pending.prepared.length; i++) {
       const p = pending.prepared[i];
       let response: unknown;
       try {
         response = await p.op.apply(this.client, pending.accountListId, p.parsed, p.snapshot);
       } catch (err) {
-        result.failed = { item: p.item, error: err instanceof Error ? err.message : String(err) };
-        result.notAttempted = pending.prepared.slice(i + 1).map((x) => x.item);
+        const error = err instanceof Error ? err.message : String(err);
+        result.failed = { item: p.item, error };
+        record(p, 'failed', null, error);
+        const rest = pending.prepared.slice(i + 1);
+        result.notAttempted = rest.map((x) => x.item);
+        for (const x of rest) record(x, 'not_attempted', null);
         break;
       }
       result.applied.push(p.item);
-      try {
-        this.log({
-          at: this.now().toISOString(), kind: p.item.kind, accountListId: pending.accountListId,
-          recordIds: p.op.recordIds(p.parsed), input: p.parsed, before: p.snapshot, after: p.rows, response,
-        });
-      } catch (err) {
-        (result.logErrors ??= []).push(err instanceof Error ? err.message : String(err));
-      }
+      record(p, 'applied', response);
     }
     return result;
   }

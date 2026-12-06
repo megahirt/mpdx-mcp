@@ -129,7 +129,7 @@ test('each applied item appended to changes.jsonl with before snapshot', async (
   expect(lines).toHaveLength(2);
   expect(lines[0]).toMatchObject({ kind: 'update_contact', accountListId: 'al', recordIds: ['r1'], before: { v: 1 }, response: { ok: true } });
   expect(lines[0].after).toEqual([{ recordId: 'r1', label: 'r1', field: 'v', before: 1, after: 5 }]);
-  expect(Object.keys(lines[0]).sort()).toEqual(['accountListId', 'after', 'at', 'before', 'input', 'kind', 'recordIds', 'response']);
+  expect(Object.keys(lines[0]).sort()).toEqual(['accountListId', 'after', 'at', 'before', 'input', 'kind', 'recordIds', 'response', 'status']);
 });
 
 test('merge batch applies each pair in order', async () => {
@@ -152,3 +152,41 @@ test('a change-log write failure does not mark an applied change as failed', asy
 
 test('rejects field batch editing the same record twice, naming it', async () =>
   await expect(engine().preview('al', [e1('r1', 5), e1('r1', 6)])).rejects.toThrow(/r1.*combine/is));
+
+// ---- final review fixes ----
+import { AuthError, ApiError } from '../../src/api/client.js';
+
+test('expired token during apply is an AuthError, not "records changed", and the confirmation survives', async () => {
+  let authOk = true;
+  const authEdit = { ...edit, snapshot: async (c: any, a: any, i: any) => { if (!authOk) throw new AuthError(); return edit.snapshot(c, a, i); } };
+  const eng = new WriteEngine({ client: fakeClient({}), ops: [authEdit] });
+  const p = await eng.preview('al', [e1('r1')]);
+  authOk = false;
+  const err = await eng.apply(p.confirmationId).catch((e) => e);
+  expect(err).toBeInstanceOf(AuthError);
+  expect(err.message).not.toMatch(/changed/);
+  authOk = true;
+  const r = await eng.apply(p.confirmationId);
+  expect(r.applied).toHaveLength(1);
+});
+
+test('a network/API error during the re-check is reported as-is, not as "records changed"', async () => {
+  const netEdit = { ...edit, snapshot: async () => { throw new ApiError('MPDX returned HTTP 502.'); } };
+  let first = true;
+  const flaky = { ...edit, snapshot: async (c: any, a: any, i: any) => { if (first) { first = false; return edit.snapshot(c, a, i); } return netEdit.snapshot(); } };
+  const eng = new WriteEngine({ client: fakeClient({}), ops: [flaky] });
+  const p = await eng.preview('al', [e1('r1')]);
+  const err = await eng.apply(p.confirmationId).catch((e) => e);
+  expect(err.message).toMatch(/502/);
+  expect(err.message).not.toMatch(/changed/);
+});
+
+test('failed and not-attempted items are logged with a status', async () => {
+  const eng = engine();
+  const p = await eng.preview('al', [e1('r1'), e1('r2'), e1('r3')]);
+  failOn = 'r2';
+  await eng.apply(p.confirmationId);
+  const lines = readFileSync(join(stateDir(), 'changes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  expect(lines.map((l) => [l.recordIds[0], l.status])).toEqual([['r1', 'applied'], ['r2', 'failed'], ['r3', 'not_attempted']]);
+  expect(lines[1].error).toBe('MPDX said no');
+});

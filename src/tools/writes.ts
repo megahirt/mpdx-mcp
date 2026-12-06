@@ -25,7 +25,13 @@ export function makeWriteRegistrar(ops: WriteOp<any>[]): Registrar {
         `${o.description ?? ''} Two steps: call without confirmationId to get a preview (nothing changes), then call with only the returned confirmationId to apply exactly what was previewed. ${APPROVAL_RULE} Confirmations expire after 30 minutes and are refused if the records changed since the preview.`,
         { accountListId: z.string().optional(), confirmationId: z.string().optional(), ...inputShape },
         async ({ accountListId, confirmationId, ...input }: any) => {
-          if (confirmationId) return engine.apply(confirmationId, o.kind);
+          if (confirmationId) {
+            const extra = Object.keys(input).filter((k) => input[k] !== undefined);
+            if (extra.length || accountListId) {
+              throw new Error(`Send only the confirmationId to apply a preview (also got: ${[...extra, ...(accountListId ? ['accountListId'] : [])].join(', ')}). To change what is applied, make a new preview.`);
+            }
+            return engine.apply(confirmationId, o.kind);
+          }
           return engine.preview(await resolveAccountListId(client, accountListId), [{ kind: o.kind, input }]);
         },
         WRITE,

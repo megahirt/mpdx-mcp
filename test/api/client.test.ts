@@ -108,3 +108,8 @@ test('rest() POST is not retried and surfaces JSON:API errors', async () => {
 test('rest() 401 → AuthError', async () => {
   await expect(client(async () => json({}, 401)).rest('GET', 'user')).rejects.toBeInstanceOf(AuthError);
 });
+
+test('refresh help points at the local build, never npx', () => {
+  expect(REFRESH_HELP).not.toMatch(/npx/);
+  expect(REFRESH_HELP).toMatch(/node \/.+\/dist\/index\.js login/);
+});

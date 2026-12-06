@@ -21,7 +21,7 @@ async function promptHidden(question: string): Promise<string> {
 }
 
 async function login(): Promise<void> {
-  console.log(REFRESH_HELP.replace(', then run `npx mpdx-mcp login`', ' and paste it below'));
+  console.log(REFRESH_HELP.replace(/, then run .*$/, ' and paste it below.'));
   const token = await promptHidden('MPDX API token: ');
   if (!token) throw new Error('No token entered.');
   if (isExpired(token)) throw new Error('That token has already expired. Copy a fresh one.');

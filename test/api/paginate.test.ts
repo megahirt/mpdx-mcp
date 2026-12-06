@@ -37,3 +37,8 @@ test('totalCount null when API omits it', async () => {
   const r = await paginateAll(async () => ({ nodes: [1], pageInfo: { hasNextPage: false, endCursor: null } }));
   expect(r.totalCount).toBeNull();
 });
+
+test('hasNextPage with no endCursor is reported as truncated', async () => {
+  const r = await paginateAll(async () => ({ nodes: [1, 2], totalCount: 10, pageInfo: { hasNextPage: true, endCursor: null } }));
+  expect(r).toEqual({ nodes: [1, 2], totalCount: 10, truncated: true });
+});
