@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { resolveAccountListId } from '../config.js';
 import { WriteEngine } from '../writes/engine.js';
 import { fieldOps } from '../writes/ops/fieldOps.js';
+import { mergeOps } from '../writes/ops/mergeOps.js';
 import type { WriteKind, WriteOp } from '../writes/types.js';
 import type { Registrar } from '../server.js';
 
@@ -51,4 +52,4 @@ export function makeWriteRegistrar(ops: WriteOp<any>[]): Registrar {
   };
 }
 
-export const registerWriteTools: Registrar = makeWriteRegistrar([...fieldOps]);
+export const registerWriteTools: Registrar = makeWriteRegistrar([...fieldOps, ...mergeOps]);

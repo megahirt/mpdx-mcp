@@ -35,7 +35,7 @@ async function connect() {
 test('write tools state the approval rule in their descriptions', async () => {
   const { client } = await connect();
   const { tools } = await client.listTools();
-  for (const name of ['update_contact', 'update_person', 'update_address', 'mark_not_duplicate', 'preview_batch', 'apply_batch']) {
+  for (const name of ['update_contact', 'update_person', 'update_address', 'mark_not_duplicate', 'merge_contacts', 'merge_people', 'preview_batch', 'apply_batch']) {
     const t = tools.find((x) => x.name === name)!;
     expect(t, name).toBeTruthy();
     expect(t.description).toContain("wait for Chris's explicit yes");
