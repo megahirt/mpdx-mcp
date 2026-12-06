@@ -2,9 +2,10 @@ import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { setToken, deleteToken } from './auth/keychain.js';
 import { decodeJwtExp, isExpired } from './auth/jwt.js';
+import { REFRESH_HELP } from './api/client.js';
+import { fetchSchema } from './schemaFetch.js';
 
-export const REFRESH_HELP =
-  'Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, copy `user.apiToken`, then run `npx mpdx-mcp login`.';
+
 
 async function promptHidden(question: string): Promise<string> {
   process.stdout.write(question);
@@ -29,6 +30,7 @@ async function login(): Promise<void> {
 export type Command = (args: string[]) => Promise<void>;
 export const commands: Record<string, Command> = {
   login: () => login(),
+  'fetch-schema': async () => console.log(`Wrote ${await fetchSchema()}`),
   logout: async () => {
     await deleteToken();
     console.log('Token removed from the Keychain.');
