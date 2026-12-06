@@ -6,10 +6,11 @@
     "doc": "docs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && cp src/schema/schema.graphql dist/schema/ 2>/dev/null; mkdir -p dist/graphql && cp src/graphql/*.graphql dist/graphql/ 2>/dev/null; true",
+    "build": "tsc -p tsconfig.json && mkdir -p dist/schema dist/graphql && cp src/schema/schema.graphql dist/schema/ && cp src/graphql/*.graphql dist/graphql/ && chmod +x dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "type": "module",
   "dependencies": {
