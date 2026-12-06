@@ -1,0 +1,65 @@
+query Donations(
+  $accountListId: ID!
+  $donationDate: DateRangeInput
+  $donorAccountId: [ID!]
+  $designationAccountId: [ID!]
+  $appealId: ID
+  $after: String
+  $first: Int
+) {
+  donations(
+    accountListId: $accountListId
+    donationDate: $donationDate
+    donorAccountId: $donorAccountId
+    designationAccountId: $designationAccountId
+    appealId: $appealId
+    after: $after
+    first: $first
+  ) {
+    nodes {
+      id
+      donationDate
+      amount {
+        amount
+        currency
+        convertedAmount
+        convertedCurrency
+      }
+      designationAccount {
+        id
+        name
+      }
+      appeal {
+        id
+        name
+      }
+      donorAccount {
+        id
+        displayName
+        contacts(first: 1) {
+          nodes {
+            id
+            name
+          }
+        }
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query ContactDonorAccountIds($accountListId: ID!, $contactId: ID!) {
+  contact(accountListId: $accountListId, id: $contactId) {
+    contactDonorAccounts(first: 50) {
+      nodes {
+        donorAccount {
+          id
+        }
+      }
+    }
+  }
+}
