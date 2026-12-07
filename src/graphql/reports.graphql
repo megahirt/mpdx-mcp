@@ -1,0 +1,26 @@
+query ReportContacts($accountListId: ID!, $contactsFilter: ContactFilterSetInput, $after: String, $first: Int) {
+  contacts(accountListId: $accountListId, contactsFilter: $contactsFilter, after: $after, first: $first) {
+    nodes {
+      id
+      name
+      status
+      pledgeAmount
+      pledgeFrequency
+      pledgeCurrency
+      tagList
+      primaryPerson {
+        primaryEmailAddress {
+          email
+        }
+        primaryPhoneNumber {
+          number
+        }
+      }
+    }
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

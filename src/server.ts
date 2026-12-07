@@ -11,6 +11,7 @@ import { registerGivingTools } from './tools/giving.js';
 import { registerIssueTools } from './tools/issues.js';
 import { registerWriteTools } from './tools/writes.js';
 import { registerDonationTools } from './tools/donations.js';
+import { registerReportTools } from './tools/reports.js';
 
 export interface Deps { client: GqlClient }
 
@@ -24,7 +25,7 @@ export type ToolFn = <S extends ZodRawShape>(
 
 export type Registrar = (tool: ToolFn, deps: Deps) => void;
 
-const registrars: Registrar[] = [registerAccountTools, registerQueryTools, registerContactTools, registerGivingTools, registerIssueTools, registerDonationTools, registerWriteTools];
+const registrars: Registrar[] = [registerAccountTools, registerQueryTools, registerContactTools, registerGivingTools, registerIssueTools, registerDonationTools, registerReportTools, registerWriteTools];
 
 export function buildServer(deps: Deps): McpServer {
   const server = new McpServer({ name: 'mpdx', version: '0.1.0' });
