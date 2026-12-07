@@ -95,3 +95,26 @@ test('confirmationId together with other arguments is refused, nothing applied',
   expect(a.text).toMatch(/only the confirmationId/);
   expect(api.calls.some((c) => c.name === 'UpdateContactFields')).toBe(false);
 });
+
+test('all v2 tools are registered and v2 write tools carry the approval rule', async () => {
+  const { client } = await connect();
+  const { tools } = await client.listTools();
+  const names = tools.map((t) => t.name);
+  for (const n of ['add_donation', 'update_donation', 'delete_donation', 'find_donation_duplicates', 'list_designation_accounts',
+    'create_contact', 'add_person', 'delete_person', 'delete_contact', 'lapsed_donors', 'giving_trends']) expect(names, n).toContain(n);
+  for (const n of ['add_donation', 'update_donation', 'delete_donation', 'create_contact', 'add_person', 'delete_person', 'delete_contact']) {
+    const t = tools.find((x) => x.name === n)!;
+    expect(t.description, n).toContain("wait for Chris's explicit yes");
+    expect(t.annotations?.readOnlyHint, n).toBe(false);
+  }
+  for (const n of ['find_donation_duplicates', 'list_designation_accounts', 'lapsed_donors', 'giving_trends']) {
+    expect(tools.find((x) => x.name === n)!.annotations?.readOnlyHint, n).toBe(true);
+  }
+});
+
+test('preview_batch accepts the new change types', async () => {
+  const { client } = await connect();
+  const { tools } = await client.listTools();
+  const kinds = JSON.stringify(tools.find((t) => t.name === 'preview_batch')!.inputSchema);
+  for (const k of ['add_donation', 'update_donation', 'delete_donation', 'create_contact', 'add_person', 'delete_person', 'delete_contact']) expect(kinds).toContain(k);
+});

@@ -3,6 +3,9 @@
 A personal MCP server that lets Claude (Claude Desktop and Claude Code) read your MPDX data and make cleanup changes you approve.
 
 - **Ask about donors:** contacts, giving totals by contact/month/year/appeal/designation, and custom read-only GraphQL reports.
+- **Gifts:** add gifts that didn't come through the sync (one or a stack at once), edit or delete hand-entered gifts, and find gifts entered twice.
+- **Contacts:** create a contact with its people and address, add or remove a person, delete a contact that has no gifts.
+- **Reports:** lapsed donors by each donor's own giving rhythm, and chart-ready giving trends.
 - **Clean up data:** find duplicate contacts and people, invalid emails/phones/addresses, commitment info and newsletter issues, then fix or merge them.
 - **Nothing changes without your yes:** every change tool first returns a preview and a one-time `confirmationId`. Claude must show you the preview and wait for your yes before applying it. Batches (up to 100 field edits or 25 merges) get one preview and one approval. Every record is re-checked before applying, and nothing is applied if any record changed.
 
@@ -56,7 +59,7 @@ claude mcp add mpdx -s user -- node /Users/chris/src/mpdx-api/dist/index.js
 }
 ```
 
-**Keep the change tools on "ask".** When Claude asks to use `update_*`, `merge_*`, `mark_not_duplicate`, `preview_batch` or `apply_batch`, choose "Allow once", not "Always allow". This is a second check on top of approving in chat.
+**Keep the change tools on "ask".** When Claude asks to use `update_*`, `merge_*`, `mark_not_duplicate`, `add_*`, `create_contact`, `delete_*`, `preview_batch` or `apply_batch`, choose "Allow once", not "Always allow". This is a second check on top of approving in chat.
 
 If you have more than one account list, ask Claude to set a default (`set_default_account_list`).
 
@@ -70,6 +73,21 @@ If you have more than one account list, ask Claude to set a default (`set_defaul
 | `find_contact_duplicates`, `find_person_duplicates` | `mark_not_duplicate` |
 | `find_data_issues` (invalid emails/phones, addresses, commitment info, newsletter) | `merge_contacts`, `merge_people` (cannot be undone) |
 | `run_query` (read-only GraphQL), `describe_schema` | `preview_batch` / `apply_batch` |
+| `list_designation_accounts`, `find_donation_duplicates` | `add_donation`, `update_donation`, `delete_donation` |
+| `lapsed_donors`, `giving_trends` | `create_contact`, `add_person`, `delete_person`, `delete_contact` |
+
+### Gifts
+
+- **Hand-entered vs synced:** a gift is hand-entered when it has no sync id (`remoteId`) or this server added it. Synced gifts can't be deleted, and only their appeal, appeal amount, memo and motivation can be edited, so MPDX stays in step with the organization's records.
+- **Adding a gift** defaults to your account list currency, your only designation account and the contact's only donor account. If the contact has no donor account, a placeholder one numbered like `MANUAL-Smith-7K2Q` is created and attached. The preview warns about a gift of the same amount within 14 days, already in MPDX or elsewhere in the batch.
+- **Gifts entered twice:** `find_donation_duplicates` pairs a hand-entered gift with a synced gift on the same donor account, same amount, within 14 days; delete the hand-entered one.
+- **New partner and first gift** take two approvals: create the contact first, then add the gift.
+- **Contacts with gifts can't be deleted;** merge duplicates instead.
+
+### Reports
+
+- `lapsed_donors`: a donor's usual gap is the median time between their gifts (or their pledge frequency if they've given once). Missed 2+ usual gifts = lapsed, 1 = at risk, with a 25% grace period. One-time givers are listed separately. Inactive statuses are left out unless asked.
+- `giving_trends`: monthly or yearly totals, gift counts, donors, new donors (first gift in at least 36 months), lost donors and a rolling 12-month average, ready for Claude to chart.
 
 Giving totals use the amount converted to your account list's currency and include every designation account unless you filter to one.
 

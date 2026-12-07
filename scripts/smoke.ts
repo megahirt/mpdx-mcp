@@ -8,6 +8,8 @@ import { searchContacts, getContact } from '../src/tools/contacts.js';
 import { givingSummary } from '../src/tools/giving.js';
 import { findContactDuplicates, findPersonDuplicates, findDataIssues, type IssueKind } from '../src/tools/issues.js';
 import { runQuery } from '../src/tools/query.js';
+import { listDesignationAccounts, findDonationDuplicates } from '../src/tools/donations.js';
+import { lapsedDonors, givingTrends } from '../src/tools/reports.js';
 
 const client = createClient();
 let failures = 0;
@@ -49,6 +51,21 @@ for (const kind of ['invalid_emails', 'invalid_phones', 'mailing_addresses', 'co
 await check('run_query', async () => {
   const r: any = await runQuery(client, { query: 'query C($accountListId: ID!) { contacts(accountListId: $accountListId, first: 1) { totalCount } }', accountListId });
   return `totalCount ${r.data.contacts.totalCount}`;
+});
+
+await check('list_designation_accounts', async () => `${(await listDesignationAccounts(client, { accountListId })).designationAccounts.length} accounts`);
+await check('find_donation_duplicates (24 months)', async () => {
+  const r = await findDonationDuplicates(client, { accountListId });
+  return `${r.pairs.length} pairs, truncated ${r.truncated}`;
+});
+await check('lapsed_donors (36 months)', async () => {
+  const r = await lapsedDonors(client, { accountListId });
+  return `${r.lapsed.length} lapsed, ${r.atRisk.length} at risk, ${r.oneTimeGivers.length} one-time, truncated ${r.truncated}`;
+});
+await check('giving_trends (12 months)', async () => {
+  const r = await givingTrends(client, { accountListId, from, to });
+  const s = r.series.reduce((a, p) => ({ n: a.n + p.newDonors, l: a.l + p.lostDonors }), { n: 0, l: 0 });
+  return `${r.series.length} periods, ${s.n} new, ${s.l} lost, truncated ${r.truncated}`;
 });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
