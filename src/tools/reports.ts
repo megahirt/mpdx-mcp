@@ -4,7 +4,7 @@ import { paginateAll } from '../api/paginate.js';
 import { resolveAccountListId } from '../config.js';
 import { addMonths, isoDay } from '../dates.js';
 import { op } from '../graphql/ops.js';
-import { distinctDates, missedGifts, usualGap } from '../reports/cadence.js';
+import { distinctDates, lostDates, missedGifts, usualGap } from '../reports/cadence.js';
 import type { Registrar } from '../server.js';
 import { fetchDonations, type Donation } from './giving.js';
 
@@ -112,6 +112,94 @@ export async function lapsedDonors(client: GqlClient, args: { accountListId?: st
   };
 }
 
+export const NEW_DONOR_LOOKBACK_MONTHS = 36;
+
+export interface TrendPoint {
+  period: string; total: number; count: number; donors: number; newDonors: number; lostDonors: number;
+  rolling12MonthAvg: number; byGroup?: Record<string, number>;
+}
+
+function periodsBetween(from: string, to: string, interval: 'month' | 'year'): string[] {
+  const out: string[] = [];
+  if (interval === 'year') {
+    for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) out.push(String(y));
+    return out;
+  }
+  for (let m = `${from.slice(0, 7)}-01`; m.slice(0, 7) <= to.slice(0, 7); m = addMonths(m, 1)) out.push(m.slice(0, 7));
+  return out;
+}
+
+/** Chart-ready giving series. Fetches 36 months before `from` so new/lost donors and rolling averages are right at the start. */
+export async function givingTrends(client: GqlClient, args: {
+  accountListId?: string; from: string; to: string; interval?: 'month' | 'year'; breakdown?: 'designation' | 'appeal'; today?: Date;
+}) {
+  const accountListId = await resolveAccountListId(client, args.accountListId);
+  const interval = args.interval ?? 'month';
+  const today = isoDay(args.today ?? new Date());
+  const asOf = args.to < today ? args.to : today;
+  const lookback = addMonths(args.from, -NEW_DONOR_LOOKBACK_MONTHS);
+  const { donations, truncated } = await fetchDonations(client, { accountListId, from: lookback, to: args.to });
+  const groups = byContact(donations);
+  const info = await fetchContactInfo(client, accountListId, [...groups.keys()]);
+
+  const periodOf = (d: string) => (interval === 'month' ? d.slice(0, 7) : d.slice(0, 4));
+  const periods = periodsBetween(args.from, args.to, interval);
+  const inRange = (d: string) => d >= args.from && d <= args.to;
+
+  const newBy = new Map<string, Set<string>>();
+  const lostBy = new Map<string, number>();
+  for (const [contactId, gifts] of groups) {
+    const dates = distinctDates(gifts.map((g) => g.date));
+    dates.forEach((d, n) => {
+      const prev = dates[n - 1];
+      if (inRange(d) && (!prev || prev < addMonths(d, -NEW_DONOR_LOOKBACK_MONTHS))) {
+        const p = periodOf(d);
+        newBy.set(p, (newBy.get(p) ?? new Set()).add(contactId));
+      }
+    });
+    const gap = usualGap(dates, info.get(contactId)?.pledgeFrequency ?? null);
+    if (!gap) continue;
+    for (const lost of lostDates(dates, gap.days, asOf)) {
+      if (inRange(lost)) lostBy.set(periodOf(lost), (lostBy.get(periodOf(lost)) ?? 0) + 1);
+    }
+  }
+
+  const monthTotals = new Map<string, number>();
+  for (const d of donations) monthTotals.set(d.date.slice(0, 7), (monthTotals.get(d.date.slice(0, 7)) ?? 0) + d.convertedAmount);
+  const rolling = (month: string) => {
+    let t = 0;
+    for (let n = 0; n < 12; n++) t += monthTotals.get(addMonths(`${month}-01`, -n).slice(0, 7)) ?? 0;
+    return round2(t / 12);
+  };
+  const groupLabel = (d: Donation) => (args.breakdown === 'designation' ? d.designationName ?? 'Unknown designation' : d.appealName ?? 'No appeal');
+
+  const series: TrendPoint[] = periods.map((period) => {
+    const list = donations.filter((d) => inRange(d.date) && periodOf(d.date) === period);
+    const total = sum(list);
+    const point: TrendPoint = {
+      period, total, count: list.length,
+      donors: new Set(list.map((d) => d.contactId ?? d.donorAccountId)).size,
+      newDonors: newBy.get(period)?.size ?? 0,
+      lostDonors: lostBy.get(period) ?? 0,
+      rolling12MonthAvg: interval === 'month' ? rolling(period) : round2(total / 12),
+    };
+    if (args.breakdown) {
+      const byGroup: Record<string, number> = {};
+      for (const d of list) byGroup[groupLabel(d)] = round2((byGroup[groupLabel(d)] ?? 0) + d.convertedAmount);
+      point.byGroup = byGroup;
+    }
+    return point;
+  });
+  return {
+    series, interval, currency: donations[0]?.convertedCurrency ?? null, truncated,
+    notes: [
+      'New donors = first gift in at least 36 months.',
+      'Lost donors = became lapsed (missed 2 of their usual gifts) in that period; one-time givers are never counted as lost.',
+      'Totals use amounts converted to the account list currency.',
+    ],
+  };
+}
+
 const acct = { accountListId: z.string().optional().describe('Defaults to your default/only account list') };
 
 export const registerReportTools: Registrar = (tool, { client }) => {
@@ -120,5 +208,12 @@ export const registerReportTools: Registrar = (tool, { client }) => {
     "Donors who have missed 2+ of their usual gifts (lapsed) or 1 (at risk), based on each donor's own rhythm (median gap between gifts, or pledge frequency for a single gift), with a 25% grace period; plus one-time givers (one gift, no pledge). Looks at gifts in the last 36 months by default. Sorted by yearly giving at stake. Inactive statuses (Not Interested, Never Ask, Unresponsive, Research Abandoned, Expired Referral) are left out unless includeInactive. Good for follow-up lists; chart on request. If truncated is true, the list may be incomplete: say so.",
     { ...acct, months: z.number().int().min(6).max(120).optional(), includeInactive: z.boolean().optional() },
     (args) => lapsedDonors(client, args),
+  );
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+  tool(
+    'giving_trends',
+    'Chart-ready giving series by month (default) or year: total, gift count, donors, new donors, lost donors and a rolling 12-month average, optionally broken down by designation or appeal. Meant for charts: when Chris asks to see trends, draw a chart from this data. If truncated is true, totals are incomplete: say so.',
+    { ...acct, from: day, to: day, interval: z.enum(['month', 'year']).optional(), breakdown: z.enum(['designation', 'appeal']).optional() },
+    (args) => givingTrends(client, args),
   );
 };

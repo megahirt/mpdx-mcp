@@ -2,7 +2,7 @@ import { test, expect, beforeEach } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lapsedDonors } from '../../src/tools/reports.js';
+import { lapsedDonors, givingTrends } from '../../src/tools/reports.js';
 import { fakeClient } from '../helpers/fakeClient.js';
 
 beforeEach(() => { process.env.MPDX_MCP_HOME = mkdtempSync(join(tmpdir(), 'mpdx-mcp-')); });
@@ -93,4 +93,47 @@ test('lapsed list is sorted by annualized value lost', async () => {
 test('truncated donations are reported as truncated', async () => {
   const r = await lapsedDonors(api(monthly('c1', '2026-01-01', 3), [info('c1')], { truncate: true }), { accountListId: 'al', today: TODAY });
   expect(r.truncated).toBe(true);
+});
+
+// ---------- giving_trends ----------
+const trends = (gifts: any[], args: any, contacts: any[] = [], opts: any = {}) =>
+  givingTrends(api(gifts, contacts, opts), { accountListId: 'al', today: TODAY, ...args });
+
+test('monthly series includes empty months with zero totals and fetches 36 months of lookback', async () => {
+  const c = api([g('c1', '2026-02-10', 50), g('c2', '2026-02-11', 25)], []);
+  const r = await givingTrends(c, { accountListId: 'al', from: '2026-01-01', to: '2026-03-31', today: TODAY });
+  expect(c.calls[0].variables.donationDate).toEqual({ min: '2023-01-01', max: '2026-03-31' });
+  expect(r.series.map((p) => [p.period, p.total, p.count, p.donors])).toEqual([['2026-01', 0, 0, 0], ['2026-02', 75, 2, 2], ['2026-03', 0, 0, 0]]);
+  expect(r.currency).toBe('USD');
+  expect(r.notes.join(' ')).toMatch(/36 months/);
+});
+
+test('new donor counted in the month of their first gift; a returning recent donor is not new', async () => {
+  const r = await trends([g('c1', '2026-03-05'), g('c3', '2025-12-01'), g('c3', '2026-03-01')], { from: '2026-01-01', to: '2026-03-31' });
+  expect(r.series.map((p) => p.newDonors)).toEqual([0, 0, 1]);
+});
+
+test('lost donor counted in the month they became lapsed, one-time givers never', async () => {
+  const gifts = [...monthly('c4', '2025-10-01', 4), g('c5', '2026-01-15')];
+  const r = await trends(gifts, { from: '2026-01-01', to: '2026-06-30' }, [info('c4'), info('c5', { pledgeFrequency: null })]);
+  expect(r.series.map((p) => p.lostDonors)).toEqual([0, 0, 1, 0, 0, 0]);
+});
+
+test('rolling12MonthAvg averages the 12 months ending with the period', async () => {
+  const r = await trends([g('c1', '2025-07-01', 1200)], { from: '2026-06-01', to: '2026-07-31' });
+  expect(r.series.map((p) => p.rolling12MonthAvg)).toEqual([100, 0]);
+});
+
+test('breakdown by designation fills byGroup', async () => {
+  const r = await trends([g('c1', '2026-01-05', 30), g('c2', '2026-01-06', 20, { designationAccount: { id: 'des2', name: 'Project' } })], { from: '2026-01-01', to: '2026-01-31', breakdown: 'designation' });
+  expect(r.series[0].byGroup).toEqual({ Chris: 30, Project: 20 });
+});
+
+test('year interval groups by year', async () => {
+  const r = await trends([g('c1', '2025-03-01', 10), g('c1', '2026-03-01', 20)], { from: '2025-01-01', to: '2026-12-31', interval: 'year' });
+  expect(r.series.map((p) => [p.period, p.total, p.rolling12MonthAvg])).toEqual([['2025', 10, 0.83], ['2026', 20, 1.67]]);
+});
+
+test('trends pass truncated through', async () => {
+  expect((await trends([g('c1', '2026-01-05')], { from: '2026-01-01', to: '2026-01-31' }, [], { truncate: true })).truncated).toBe(true);
 });
