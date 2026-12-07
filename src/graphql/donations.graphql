@@ -1,0 +1,56 @@
+query AccountBasics($accountListId: ID!) {
+  accountList(id: $accountListId) {
+    currency
+    designationAccounts {
+      id
+      name
+      accountNumber
+    }
+  }
+  userOrganizationAccounts {
+    organization {
+      id
+      name
+    }
+  }
+}
+
+query DonationById($accountListId: ID!, $id: ID!) {
+  donation(accountListId: $accountListId, id: $id) {
+    id
+    donationDate
+    remoteId
+    paymentMethod
+    memo
+    motivation
+    amount {
+      amount
+      currency
+      convertedAmount
+      convertedCurrency
+    }
+    appealAmount {
+      amount
+      currency
+    }
+    appeal {
+      id
+      name
+    }
+    designationAccount {
+      id
+      name
+    }
+    donorAccount {
+      id
+      accountNumber
+      displayName
+      contacts(first: 1) {
+        nodes {
+          id
+          name
+        }
+      }
+    }
+  }
+}

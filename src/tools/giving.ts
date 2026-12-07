@@ -15,6 +15,8 @@ export interface Donation {
   contactId: string | null; contactName: string | null;
   designationAccountId: string | null; designationName: string | null;
   appealId: string | null; appealName: string | null;
+  donorAccountId: string | null; remoteId: string | null;
+  paymentMethod: string | null; memo: string | null; motivation: string | null; appealAmount: number | null;
 }
 export type GroupBy = 'contact' | 'month' | 'year' | 'appeal' | 'designation';
 export interface SummaryRow {
@@ -55,12 +57,12 @@ export function summarize(donations: Donation[], by: GroupBy): SummaryRow[] {
     .sort((a, b) => b.total - a.total);
 }
 
-interface DonationArgs {
+export interface DonationArgs {
   accountListId?: string; from: string; to: string;
   contactId?: string; designationAccountId?: string; appealId?: string;
 }
 
-async function fetchDonations(client: GqlClient, args: DonationArgs) {
+export async function fetchDonations(client: GqlClient, args: DonationArgs) {
   const accountListId = await resolveAccountListId(client, args.accountListId);
   let donorAccountId: string[] | undefined;
   if (args.contactId) {
@@ -80,7 +82,7 @@ async function fetchDonations(client: GqlClient, args: DonationArgs) {
     return d.donations;
   }, DONATION_CAP);
   const donations: Donation[] = r.nodes
-    .map((n: any) => {
+    .map((n: any): Donation => {
       const contact = n.donorAccount?.contacts?.nodes?.[0];
       return {
         id: n.id, date: n.donationDate,
@@ -89,6 +91,9 @@ async function fetchDonations(client: GqlClient, args: DonationArgs) {
         contactId: contact?.id ?? null, contactName: contact?.name ?? n.donorAccount?.displayName ?? null,
         designationAccountId: n.designationAccount?.id ?? null, designationName: n.designationAccount?.name ?? null,
         appealId: n.appeal?.id ?? null, appealName: n.appeal?.name ?? null,
+        donorAccountId: n.donorAccount?.id ?? null, remoteId: n.remoteId || null,
+        paymentMethod: n.paymentMethod ?? null, memo: n.memo ?? null, motivation: n.motivation ?? null,
+        appealAmount: n.appealAmount?.amount ?? null,
       };
     })
     .filter((d) => d.date >= args.from && d.date <= args.to);

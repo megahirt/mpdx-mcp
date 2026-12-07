@@ -9,7 +9,8 @@ beforeEach(() => { process.env.MPDX_MCP_HOME = mkdtempSync(join(tmpdir(), 'mpdx-
 
 const d = (o: Partial<Donation>): Donation => ({
   id: 'x', date: '2026-01-15', amount: 100, currency: 'USD', convertedAmount: 100, convertedCurrency: 'USD',
-  contactId: 'c1', contactName: 'One', designationAccountId: 'da1', designationName: 'Main', appealId: null, appealName: null, ...o,
+  contactId: 'c1', contactName: 'One', designationAccountId: 'da1', designationName: 'Main', appealId: null, appealName: null,
+  donorAccountId: 'd1', remoteId: '1:1', paymentMethod: null, memo: null, motivation: null, appealAmount: null, ...o,
 });
 
 test('totals use convertedAmount not amount', () => {
@@ -68,4 +69,10 @@ test('contact with no donor accounts → one zero row, total 0, no donations que
   expect(r.rows).toEqual([{ key: 'c1', label: null, total: 0, count: 0, firstGift: null, lastGift: null, average: 0, monthsGiven: 0 }]);
   expect(r.total).toEqual({ amount: 0, currency: null });
   expect(c.calls.map((x) => x.name)).toEqual(['ContactDonorAccountIds']);
+});
+
+test('get_donations returns donorAccountId, remoteId and memo', async () => {
+  const c = fakeClient({ Donations: donationsPage([{ ...raw('2026-01-05', 10), remoteId: '12:34', memo: 'hi', paymentMethod: 'Check', motivation: null, appealAmount: { amount: 5, currency: 'USD' } }]) });
+  const r = await getDonations(c, { accountListId: 'al', from: '2026-01-01', to: '2026-01-31' });
+  expect(r.donations[0]).toMatchObject({ donorAccountId: 'd1', remoteId: '12:34', memo: 'hi', paymentMethod: 'Check', motivation: null, appealAmount: 5 });
 });

@@ -3,7 +3,9 @@ import type { GqlClient } from '../api/client.js';
 
 export type WriteKind =
   | 'update_contact' | 'update_person' | 'update_address' | 'mark_not_duplicate'
-  | 'merge_contacts' | 'merge_people';
+  | 'merge_contacts' | 'merge_people'
+  | 'add_donation' | 'update_donation' | 'delete_donation'
+  | 'create_contact' | 'add_person' | 'delete_person' | 'delete_contact';
 
 export interface WriteItem { kind: WriteKind; input: Record<string, any> }
 

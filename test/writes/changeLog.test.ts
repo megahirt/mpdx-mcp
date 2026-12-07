@@ -10,3 +10,12 @@ test('change log is created owner-only (0600)', () => {
   appendChange({ at: 't', kind: 'update_contact', accountListId: 'al', recordIds: ['c1'], input: {}, before: {}, after: [], response: {}, status: 'applied' });
   expect(statSync(changeLogPath()).mode & 0o777).toBe(0o600);
 });
+
+test('readChanges returns [] when no log exists and skips bad lines', async () => {
+  const { readChanges } = await import('../../src/writes/changeLog.js');
+  expect(readChanges()).toEqual([]);
+  appendChange({ at: 't', kind: 'update_contact', accountListId: 'al', recordIds: ['c1'], input: {}, before: {}, after: [], response: {}, status: 'applied' });
+  const { appendFileSync } = await import('node:fs');
+  appendFileSync(changeLogPath(), 'not json\n');
+  expect(readChanges().map((e) => e.recordIds)).toEqual([['c1']]);
+});

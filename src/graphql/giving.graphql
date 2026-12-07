@@ -19,6 +19,14 @@ query Donations(
     nodes {
       id
       donationDate
+      remoteId
+      paymentMethod
+      memo
+      motivation
+      appealAmount {
+        amount
+        currency
+      }
       amount {
         amount
         currency
@@ -35,6 +43,7 @@ query Donations(
       }
       donorAccount {
         id
+        accountNumber
         displayName
         contacts(first: 1) {
           nodes {

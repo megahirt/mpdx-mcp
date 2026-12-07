@@ -1,4 +1,4 @@
-import { appendFileSync, chmodSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stateDir } from '../config.js';
 import type { PreviewRow, WriteKind } from './types.js';
@@ -24,3 +24,14 @@ export const appendChange: ChangeLog = (e) => {
   appendFileSync(changeLogPath(), JSON.stringify(e) + '\n', { mode: 0o600 });
   chmodSync(changeLogPath(), 0o600);
 };
+
+/** Every entry in the change log, oldest first. Unreadable lines are skipped; no log → []. */
+export function readChanges(): ChangeEntry[] {
+  if (!existsSync(changeLogPath())) return [];
+  const out: ChangeEntry[] = [];
+  for (const line of readFileSync(changeLogPath(), 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try { out.push(JSON.parse(line)); } catch { /* skip */ }
+  }
+  return out;
+}
