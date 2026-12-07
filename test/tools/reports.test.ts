@@ -95,6 +95,13 @@ test('truncated donations are reported as truncated', async () => {
   expect(r.truncated).toBe(true);
 });
 
+test('two gifts a day apart do not make a lapsed donor', async () => {
+  const c = api([g('c7', '2025-12-30', 500), g('c7', '2025-12-31', 500)], [info('c7', { pledgeAmount: null, pledgeFrequency: null })]);
+  const r = await lapsedDonors(c, { accountListId: 'al', today: TODAY });
+  expect(r.lapsed).toEqual([]);
+  expect(r.oneTimeGivers).toEqual([expect.objectContaining({ contactId: 'c7', giftDate: '2025-12-31', amount: 1000 })]);
+});
+
 // ---------- giving_trends ----------
 const trends = (gifts: any[], args: any, contacts: any[] = [], opts: any = {}) =>
   givingTrends(api(gifts, contacts, opts), { accountListId: 'al', today: TODAY, ...args });

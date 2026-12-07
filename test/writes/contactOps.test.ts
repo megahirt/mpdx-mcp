@@ -119,3 +119,12 @@ test('delete_contact previews and deletes a contact with no gifts', async () => 
   await apply();
   expect(c.calls.at(-1)).toMatchObject({ name: 'DeleteContactRecord', variables: { id: 'c1' } });
 });
+
+test('create_contact also searches the family name and each new person', async () => {
+  searchHits['Smith'] = [{ id: 'c1', name: 'Smith, John' }];
+  searchHits['Jane Smith'] = [{ id: 'c2', name: 'Doe, Jane' }];
+  const { p } = await run([{ kind: 'create_contact', input: { name: 'Smith, John and Jane', people: [{ firstName: 'Jane', lastName: 'Smith' }] } }]);
+  expect(p.rows.filter((r: any) => r.field === 'warning').map((r: any) => r.after)).toEqual([
+    'Possible duplicate: existing contact Smith, John (c1)', 'Possible duplicate: existing contact Doe, Jane (c2)',
+  ]);
+});

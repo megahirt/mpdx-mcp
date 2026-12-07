@@ -187,7 +187,19 @@ test('delete_donation previews a manual gift and applies DeleteDonationRecord', 
 });
 
 test('a gift this server created counts as manual even with a remoteId', async () => {
-  appendChange({ at: 't', kind: 'add_donation', accountListId: 'al', recordIds: ['x'], input: {}, before: {}, after: [], response: { donation: { id: 'd9' } }, status: 'applied' });
+  appendChange({ at: 't', kind: 'add_donation', accountListId: 'al', recordIds: ['x'], input: {}, before: {}, after: [], response: { donation: { id: 'd9', remoteId: '9:9' } }, status: 'applied' });
   const { p } = await run(deleteDonationOp, { donationId: 'd9' });
   expect(p.rows.length).toBeGreaterThan(0);
+});
+
+test('a gift this server created that the sync later took over cannot be deleted', async () => {
+  appendChange({ at: 't', kind: 'add_donation', accountListId: 'al', recordIds: ['x'], input: {}, before: {}, after: [], response: { donation: { id: 'd9', remoteId: null } }, status: 'applied' });
+  await expect(run(deleteDonationOp, { donationId: 'd9' })).rejects.toThrow(/cannot be deleted/);
+});
+
+test('currency is matched case-insensitively for the double-entry warning', async () => {
+  existing = [gift('x1', '2026-11-05', 50)];
+  const r = await preview({ contactId: 'c1', amount: 50, donationDate: '2026-11-01', currency: 'usd' });
+  expect(field(r.rows, 'amount')).toEqual(['50 USD']);
+  expect(field(r.rows, 'warning')).toHaveLength(1);
 });

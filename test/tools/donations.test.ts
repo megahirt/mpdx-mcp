@@ -11,16 +11,18 @@ beforeEach(() => { process.env.MPDX_MCP_HOME = mkdtempSync(join(tmpdir(), 'mpdx-
 const entry = (kind: any, status: any, response: any) =>
   ({ at: 't', kind, accountListId: 'al', recordIds: ['x'], input: {}, before: {}, after: [], response, status });
 
-test('isManual: no remoteId is manual', () => expect(isManual({ id: 'd1', remoteId: null }, new Set())).toBe(true));
-test('isManual: synced gift is not manual', () => expect(isManual({ id: 'd1', remoteId: '123:456' }, new Set())).toBe(false));
-test('isManual: gift created by this server is manual even with a remoteId', () =>
-  expect(isManual({ id: 'd1', remoteId: '123:456' }, new Set(['d1']))).toBe(true));
+test('isManual: no remoteId is manual', () => expect(isManual({ id: 'd1', remoteId: null }, new Map())).toBe(true));
+test('isManual: synced gift is not manual', () => expect(isManual({ id: 'd1', remoteId: '123:456' }, new Map())).toBe(false));
+test('isManual: gift created by this server with that remoteId is manual', () =>
+  expect(isManual({ id: 'd1', remoteId: '123:456' }, new Map([['d1', '123:456']]))).toBe(true));
+test('isManual: gift created by this server that the sync later took over is not manual', () =>
+  expect(isManual({ id: 'd1', remoteId: '5:5' }, new Map([['d1', null]]))).toBe(false));
 
 test('createdDonationIds reads applied add_donation entries only', () => {
-  appendChange(entry('add_donation', 'applied', { donation: { id: 'd1' } }));
+  appendChange(entry('add_donation', 'applied', { donation: { id: 'd1', remoteId: '7:7' } }));
   appendChange(entry('add_donation', 'failed', null));
   appendChange(entry('update_contact', 'applied', { donation: { id: 'd3' } }));
-  expect([...createdDonationIds()]).toEqual(['d1']);
+  expect([...createdDonationIds()]).toEqual([['d1', '7:7']]);
 });
 
 test('list_designation_accounts returns currency and accounts', async () => {
@@ -76,4 +78,10 @@ test('never pairs two synced gifts or two manual gifts', async () => {
 test('a manual gift pairs with only its nearest synced gift; pairs sorted newest first', async () => {
   const { r } = await dupes([g('m1', '2026-11-10', manual), g('s1', '2026-11-01'), g('s2', '2026-11-12'), g('m0', '2026-05-01', manual), g('s0', '2026-05-02')]);
   expect(r.pairs.map((p) => [p.manual.id, p.synced.id])).toEqual([['m1', 's2'], ['m0', 's0']]);
+});
+
+test('pairs a manual gift on a placeholder donor account with a synced gift on another donor account of the same contact', async () => {
+  const placeholder = { remoteId: null, donorAccount: { id: 'dnM', accountNumber: 'MANUAL-Smith-7K2Q', displayName: 'S', contacts: { nodes: [{ id: 'c1', name: 'Smith' }] } } };
+  const { r } = await dupes([g('m1', '2026-11-01', placeholder), g('s1', '2026-11-04')]);
+  expect(r.pairs.map((p) => [p.manual.id, p.synced.id, p.daysApart])).toEqual([['m1', 's1', 3]]);
 });

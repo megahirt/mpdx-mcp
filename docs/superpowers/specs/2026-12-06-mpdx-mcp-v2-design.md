@@ -73,7 +73,7 @@ Tasks, appeals, account settings and staff HR/payroll are out of scope for v2.
 - Preview shows the full gift; the change log keeps it so it can be re-entered.
 
 **`find_donation_duplicates`** (read):
-- Pairs a manual gift (no `remoteId`) with a synced gift on the same donor account, same amount (original currency) within ±14 days. Default search window: last 24 months; `from`/`to` optional.
+- Pairs a manual gift (no `remoteId`) with a synced gift on the same donor account **or another donor account of the same contact** (so a `MANUAL-` placeholder pairs with the real one), same amount (original currency) within ±14 days. *(Updated after final review, 2026-12-07.)* Default search window: last 24 months; `from`/`to` optional.
 - Each pair: both gifts side by side (date, amount, designation, appeal, memo, ids), days apart, contact name. Fix by `delete_donation` on the manual one (which batch-previews fine).
 
 **`list_designation_accounts`** (read): id, name, account number. Small helper so Claude can pick or default.

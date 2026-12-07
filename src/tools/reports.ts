@@ -4,7 +4,7 @@ import { paginateAll } from '../api/paginate.js';
 import { resolveAccountListId } from '../config.js';
 import { addMonths, isoDay } from '../dates.js';
 import { op } from '../graphql/ops.js';
-import { distinctDates, lostDates, missedGifts, usualGap } from '../reports/cadence.js';
+import { distinctDates, givingOccasions, lostDates, missedGifts, usualGap } from '../reports/cadence.js';
 import type { Registrar } from '../server.js';
 import { fetchDonations, type Donation } from './giving.js';
 
@@ -52,8 +52,9 @@ export function byContact(donations: Donation[]): Map<string, Donation[]> {
   return m;
 }
 
-/** Converted total per distinct giving date (split gifts on one day count as one gift). */
-const perDateTotals = (gifts: Donation[]) => distinctDates(gifts.map((g) => g.date)).map((day) => sum(gifts.filter((g) => g.date === day)));
+/** Converted total per giving occasion (gifts within a few days of each other count as one gift). */
+const occasionTotals = (gifts: Donation[]) =>
+  givingOccasions(gifts.map((g) => g.date)).map((days) => sum(gifts.filter((g) => days.includes(g.date))));
 
 export interface LapsedRow {
   contactId: string; name: string; status: string | null;
@@ -85,7 +86,8 @@ export async function lapsedDonors(client: GqlClient, args: { accountListId?: st
     if (!args.includeInactive && status && INACTIVE_STATUSES.includes(status)) continue;
     const dates = distinctDates(gifts.map((g) => g.date));
     const last = dates.at(-1)!;
-    const lastAmount = sum(gifts.filter((g) => g.date === last));
+    const totals = occasionTotals(gifts);
+    const lastAmount = totals.at(-1)!;
     const gap = usualGap(dates, c?.pledgeFrequency ?? null);
     if (!gap) {
       oneTimeGivers.push({ contactId, name, status, giftDate: last, amount: lastAmount, email: c?.email ?? null, phone: c?.phone ?? null });
@@ -100,7 +102,7 @@ export async function lapsedDonors(client: GqlClient, args: { accountListId?: st
       prior12Months: sum(gifts.filter((g) => g.date > twoYearsAgo && g.date <= yearAgo)),
       pledgeAmount: c?.pledgeAmount ?? null, pledgeFrequency: c?.pledgeFrequency ?? null,
       email: c?.email ?? null, phone: c?.phone ?? null, tags: c?.tags ?? [],
-      annualizedValueLost: round2((median(perDateTotals(gifts)) * 365.25) / gap.days),
+      annualizedValueLost: round2((median(totals) * 365.25) / gap.days),
     };
     (missed >= 2 ? lapsed : atRisk).push(row);
   }

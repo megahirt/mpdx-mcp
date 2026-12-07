@@ -76,7 +76,13 @@ export const createContactOp: WriteOp<CreateContact> = {
   recordIds: (i) => [`new-contact:${i.name.trim().toLowerCase()}`],
   async snapshot(c, accountListId, i) {
     const people = i.people ?? [];
-    return { matches: await matchesFor(c, accountListId, [i.name, ...people.flatMap((p) => [...(p.emails ?? []).map((e) => e.email), ...(p.phones ?? []).map((x) => x.number)])]) };
+    const family = i.name.includes(',') ? i.name.split(',')[0].trim() : '';
+    return {
+      matches: await matchesFor(c, accountListId, [
+        i.name, family,
+        ...people.flatMap((p) => [fullName(p), ...(p.emails ?? []).map((e) => e.email), ...(p.phones ?? []).map((x) => x.number)]),
+      ]),
+    };
   },
   preview(i, snap: any) {
     const recordId = createContactOp.recordIds(i)[0];

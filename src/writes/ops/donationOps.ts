@@ -145,7 +145,7 @@ export const addDonationOp: WriteOp<AddDonation> = {
     "Add a gift that did not come through the organization sync (hand entry). Defaults: currency = account list currency, the only designation account, the contact's only donor account; if the contact has no donor account, a placeholder MANUAL- donor account is created and attached. The preview flags possible double entries (same amount within 14 days, already in MPDX or elsewhere in the batch). Several gifts go through preview_batch for one approval. For a brand-new partner, create_contact first (its own approval), then add the gift.",
   parse(input) {
     const i = addSchema.parse(input);
-    return { ...i, placeholderSuffix: i.placeholderSuffix ?? randomSuffix() };
+    return { ...i, ...(i.currency ? { currency: i.currency.toUpperCase() } : {}), placeholderSuffix: i.placeholderSuffix ?? randomSuffix() };
   },
   recordIds: (i) => [`${i.contactId}:${i.donationDate}:${i.amount}`],
   async snapshot(c, accountListId, i): Promise<AddSnap> {
@@ -272,7 +272,10 @@ export const updateDonationOp: WriteOp<UpdateDonation> = {
   kind: 'update_donation', isMerge: false, shape: updateShape,
   description:
     'Edit a gift. Hand-entered gifts: any field. Gifts that came through the organization sync: only appealId, appealAmount, memo and motivation (other changes would be overwritten or put MPDX out of step with the organization).',
-  parse: (input) => z.object(updateShape).parse(input),
+  parse(input) {
+    const i = z.object(updateShape).strict().parse(input);
+    return i.changes.currency ? { ...i, changes: { ...i.changes, currency: i.changes.currency.toUpperCase() } } : i;
+  },
   recordIds: (i) => [i.donationId],
   snapshot: (c, a, i) => donationSnapshot(c, a, i.donationId),
   preview(i, snap) {

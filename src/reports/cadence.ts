@@ -11,15 +11,31 @@ export const PLEDGE_DAYS: Record<string, number> = {
 
 export const distinctDates = (dates: string[]) => [...new Set(dates)].sort();
 
+/** Gifts no more than this many days after the previous one belong to the same giving occasion. */
+export const OCCASION_DAYS = 5;
+
+/** Distinct gift dates grouped into giving occasions (e.g. a year-end gift posted on Dec 30 and 31). */
+export function givingOccasions(dates: string[]): string[][] {
+  const out: string[][] = [];
+  for (const d of distinctDates(dates)) {
+    const cur = out.at(-1);
+    if (cur && daysBetween(cur.at(-1)!, d) <= OCCASION_DAYS) cur.push(d);
+    else out.push([d]);
+  }
+  return out;
+}
+/** One date per giving occasion: its last gift. */
+export const occasionDates = (dates: string[]) => givingOccasions(dates).map((o) => o.at(-1)!);
+
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** 2+ distinct gift dates → median gap; 1 date + known pledge frequency → pledge; else null (one-time giver). */
+/** 2+ giving occasions → median gap; 1 occasion + known pledge frequency → pledge; else null (one-time giver). */
 export function usualGap(dates: string[], pledgeFrequency: string | null): { days: number; source: 'history' | 'pledge' } | null {
-  const d = distinctDates(dates);
+  const d = occasionDates(dates);
   if (d.length >= 2) return { days: median(d.slice(1).map((x, n) => daysBetween(d[n], x))), source: 'history' };
   if (d.length === 1 && pledgeFrequency && PLEDGE_DAYS[pledgeFrequency]) return { days: PLEDGE_DAYS[pledgeFrequency], source: 'pledge' };
   return null;
@@ -34,7 +50,7 @@ export const lapseDate = (fromGift: string, gapDays: number) => addDays(fromGift
 
 /** Every day this donor became lapsed: during a long pause (before giving again) or after their last gift, up to today. */
 export function lostDates(dates: string[], gapDays: number, today: string): string[] {
-  const d = distinctDates(dates);
+  const d = occasionDates(dates);
   const out: string[] = [];
   d.forEach((x, n) => {
     const lapse = lapseDate(x, gapDays);

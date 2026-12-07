@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { usualGap, missedGifts, lapseDate, lostDates, PLEDGE_DAYS } from '../../src/reports/cadence.js';
+import { usualGap, missedGifts, lapseDate, lostDates, PLEDGE_DAYS, givingOccasions } from '../../src/reports/cadence.js';
 
 test('monthly giver: median gap from history', () => {
   expect(usualGap(['2026-01-15', '2026-02-15', '2026-03-15', '2026-04-15', '2026-05-15', '2026-06-15'], 'ANNUAL')).toEqual({ days: 31, source: 'history' });
@@ -48,4 +48,14 @@ test('lostDates: a donor who stopped yields one lost date', () => {
 
 test('lostDates: a donor who paused and returned yields the pause lapse date', () => {
   expect(lostDates(['2026-01-01', '2026-02-01', '2026-06-01', '2026-07-01'], 30, '2026-07-15')).toEqual(['2026-04-10']);
+});
+
+test('gifts within 5 days are one giving occasion (dated by its last gift); weekly gifts stay separate', () => {
+  expect(givingOccasions(['2025-12-30', '2025-12-31', '2026-03-01'])).toEqual([['2025-12-30', '2025-12-31'], ['2026-03-01']]);
+  expect(givingOccasions(['2026-01-01', '2026-01-08', '2026-01-15']).length).toBe(3);
+});
+
+test('two gifts a day apart are a one-time giver, not a one-day rhythm', () => {
+  expect(usualGap(['2025-12-30', '2025-12-31'], null)).toBeNull();
+  expect(usualGap(['2023-12-30', '2023-12-31', '2024-12-30', '2025-12-30', '2025-12-31'], null)!.days).toBe(365.5);
 });
