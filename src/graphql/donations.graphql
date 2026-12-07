@@ -88,3 +88,17 @@ mutation CreateDonationRecord($accountListId: ID!, $attributes: DonationCreateIn
     }
   }
 }
+
+mutation UpdateDonationRecord($accountListId: ID!, $attributes: DonationUpdateInput!) {
+  updateDonation(input: { accountListId: $accountListId, attributes: $attributes }) {
+    donation {
+      id
+    }
+  }
+}
+
+mutation DeleteDonationRecord($accountListId: ID!, $id: ID!) {
+  deleteDonation(input: { accountListId: $accountListId, id: $id }) {
+    id
+  }
+}

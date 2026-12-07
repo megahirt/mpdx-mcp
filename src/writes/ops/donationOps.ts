@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ApiError, type GqlClient } from '../../api/client.js';
 import { addDays, daysBetween } from '../../dates.js';
 import { op } from '../../graphql/ops.js';
-import { fetchAccountBasics, type DesignationAccount } from '../../tools/donations.js';
+import { createdDonationIds, fetchAccountBasics, isManual, type DesignationAccount } from '../../tools/donations.js';
 import { fetchDonations } from '../../tools/giving.js';
 import type { PreviewRow, WriteOp } from '../types.js';
 
@@ -211,4 +211,109 @@ export const addDonationOp: WriteOp<AddDonation> = {
   },
 };
 
-export const donationOps: WriteOp<any>[] = [addDonationOp];
+// ---------- existing gifts ----------
+export interface GiftSnap {
+  id: string; date: string; amount: number; currency: string;
+  designationAccountId: string | null; designationName: string | null;
+  donorAccountId: string | null; donorAccountNumber: string | null; contactName: string | null;
+  appealId: string | null; appealName: string | null; appealAmount: number | null;
+  paymentMethod: string | null; memo: string | null; motivation: string | null;
+  remoteId: string | null; manual: boolean;
+}
+
+export async function donationSnapshot(c: GqlClient, accountListId: string, id: string): Promise<GiftSnap> {
+  let d: any;
+  try {
+    d = await c.request(op('DonationById'), { accountListId, id }, 'DonationById');
+  } catch (err) {
+    if (/not found|couldn't find/i.test(err instanceof Error ? err.message : '')) throw new ApiError(`Gift not found: ${id}`);
+    throw err;
+  }
+  const g = d.donation;
+  const remoteId = g.remoteId || null;
+  return {
+    id: g.id, date: g.donationDate, amount: g.amount.amount, currency: g.amount.currency,
+    designationAccountId: g.designationAccount?.id ?? null, designationName: g.designationAccount?.name ?? null,
+    donorAccountId: g.donorAccount?.id ?? null, donorAccountNumber: g.donorAccount?.accountNumber ?? null,
+    contactName: g.donorAccount?.contacts?.nodes?.[0]?.name ?? g.donorAccount?.displayName ?? null,
+    appealId: g.appeal?.id ?? null, appealName: g.appeal?.name ?? null, appealAmount: g.appealAmount?.amount ?? null,
+    paymentMethod: g.paymentMethod ?? null, memo: g.memo ?? null, motivation: g.motivation ?? null,
+    remoteId, manual: isManual({ id: g.id, remoteId }, createdDonationIds()),
+  };
+}
+
+const giftLabel = (s: GiftSnap) => `${s.contactName ?? 'Unknown donor'}, ${s.date}`;
+const SYNCED_EDITABLE = ['appealId', 'appealAmount', 'memo', 'motivation'];
+const SNAP_KEY: Record<string, keyof GiftSnap> = { donationDate: 'date' };
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const updateChanges = z.object({
+  amount: z.number().positive().optional(),
+  currency: z.string().optional(),
+  donationDate: date.optional(),
+  designationAccountId: z.string().optional(),
+  donorAccountId: z.string().optional(),
+  appealId: z.string().nullable().optional(),
+  appealAmount: z.number().nullable().optional(),
+  paymentMethod: z.string().nullable().optional(),
+  memo: z.string().nullable().optional(),
+  motivation: z.string().nullable().optional(),
+}).strict();
+const updateShape = { donationId: z.string(), changes: updateChanges };
+type UpdateDonation = { donationId: string; changes: z.infer<typeof updateChanges> };
+
+function giftDiff(i: UpdateDonation, s: GiftSnap) {
+  return Object.entries(i.changes)
+    .filter(([k, v]) => v !== undefined && !same(s[SNAP_KEY[k] ?? (k as keyof GiftSnap)], v))
+    .map(([k, v]) => ({ field: k, before: s[SNAP_KEY[k] ?? (k as keyof GiftSnap)] ?? null, after: v }));
+}
+
+export const updateDonationOp: WriteOp<UpdateDonation> = {
+  kind: 'update_donation', isMerge: false, shape: updateShape,
+  description:
+    'Edit a gift. Hand-entered gifts: any field. Gifts that came through the organization sync: only appealId, appealAmount, memo and motivation (other changes would be overwritten or put MPDX out of step with the organization).',
+  parse: (input) => z.object(updateShape).parse(input),
+  recordIds: (i) => [i.donationId],
+  snapshot: (c, a, i) => donationSnapshot(c, a, i.donationId),
+  preview(i, snap) {
+    const s = snap as GiftSnap;
+    const diff = giftDiff(i, s);
+    if (!diff.length) throw new Error('Nothing to change: every requested value already matches MPDX.');
+    const blocked = s.manual ? [] : diff.filter((d) => !SYNCED_EDITABLE.includes(d.field)).map((d) => d.field);
+    if (blocked.length) {
+      throw new Error(`This gift came through the sync; only appeal, appeal amount, memo and motivation can be changed (other changes would be overwritten or put MPDX out of step with the organization's records). Refused: ${blocked.join(', ')}.`);
+    }
+    return diff.map((d) => ({ recordId: i.donationId, label: giftLabel(s), ...d }));
+  },
+  async apply(c, accountListId, i, snap) {
+    const attributes: Record<string, unknown> = { id: i.donationId };
+    for (const d of giftDiff(i, snap as GiftSnap)) attributes[d.field] = d.after;
+    return c.request(op('UpdateDonationRecord'), { accountListId, attributes }, 'UpdateDonationRecord');
+  },
+};
+
+const deleteShape = { donationId: z.string() };
+export const deleteDonationOp: WriteOp<{ donationId: string }> = {
+  kind: 'delete_donation', isMerge: false, shape: deleteShape,
+  description:
+    'Delete a hand-entered gift (e.g. the manual copy of a gift that later came through the sync; see find_donation_duplicates). Gifts that came through the sync cannot be deleted. The change log keeps the full gift so it can be re-entered.',
+  parse: (input) => z.object(deleteShape).strict().parse(input),
+  recordIds: (i) => [i.donationId],
+  snapshot: (c, a, i) => donationSnapshot(c, a, i.donationId),
+  preview(i, snap) {
+    const s = snap as GiftSnap;
+    if (!s.manual) {
+      throw new Error('This gift came through the sync and cannot be deleted here; it would come back or put MPDX out of step. Edit its appeal/memo instead, or ask the organization to correct it.');
+    }
+    const fields: [string, unknown][] = [
+      ['date', s.date], ['amount', `${s.amount} ${s.currency}`], ['designation', s.designationName], ['donorAccount', s.donorAccountNumber],
+      ['appeal', s.appealName], ['appealAmount', s.appealAmount], ['paymentMethod', s.paymentMethod], ['memo', s.memo], ['motivation', s.motivation],
+    ];
+    return fields
+      .filter(([, v], n) => n < 4 || v != null)
+      .map(([field, before]) => ({ recordId: i.donationId, label: giftLabel(s), field, before, after: '(deleted)' }));
+  },
+  apply: (c, accountListId, i) => c.request(op('DeleteDonationRecord'), { accountListId, id: i.donationId }, 'DeleteDonationRecord'),
+};
+
+export const donationOps: WriteOp<any>[] = [addDonationOp, updateDonationOp, deleteDonationOp];

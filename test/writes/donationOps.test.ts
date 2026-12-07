@@ -2,8 +2,9 @@ import { test, expect, beforeEach } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addDonationOp, placeholderAccountNumber } from '../../src/writes/ops/donationOps.js';
+import { addDonationOp, updateDonationOp, deleteDonationOp, placeholderAccountNumber } from '../../src/writes/ops/donationOps.js';
 import { WriteEngine } from '../../src/writes/engine.js';
+import { appendChange } from '../../src/writes/changeLog.js';
 import { fakeClient } from '../helpers/fakeClient.js';
 
 let donorAccounts: any[];
@@ -134,4 +135,59 @@ test('apply returns the created donation id for the change log', async () => {
   expect(field(p.rows, 'memo')).toEqual(['cash at church']);
   await engine.apply(p.confirmationId);
   expect(entries[0].response.donation.id).toMatch(/^g/);
+});
+
+// ---------- update_donation / delete_donation ----------
+const gifts: Record<string, any> = {
+  synced: gift('synced', '2026-10-01', 50),
+  manual: gift('manual', '2026-10-05', 25, { remoteId: null, memo: 'old' }),
+  d9: gift('d9', '2026-10-09', 30, { remoteId: '9:9' }),
+};
+const gapi = () => fakeClient({
+  DonationById: (v) => { if (!gifts[v.id]) throw new Error('Gift not found'); return { donation: gifts[v.id] }; },
+  UpdateDonationRecord: (v) => ({ updateDonation: { donation: { id: v.attributes.id } } }),
+  DeleteDonationRecord: (v) => ({ deleteDonation: { id: v.id } }),
+});
+async function run(op: any, input: any) {
+  const c = gapi();
+  const engine = new WriteEngine({ client: c, ops: [op], log: () => {} });
+  const p = await engine.preview('al', [{ kind: op.kind, input }]);
+  return { c, p, apply: () => engine.apply(p.confirmationId) };
+}
+
+test('update_donation on a synced gift allows memo', async () => {
+  const { p, c, apply } = await run(updateDonationOp, { donationId: 'synced', changes: { memo: 'thanks' } });
+  expect(p.rows).toEqual([{ recordId: 'synced', label: 'Smith, John and Jane, 2026-10-01', field: 'memo', before: null, after: 'thanks' }]);
+  await apply();
+  expect(c.calls.at(-1)!.variables.attributes).toEqual({ id: 'synced', memo: 'thanks' });
+});
+
+test('update_donation on a synced gift refuses amount', async () => {
+  await expect(run(updateDonationOp, { donationId: 'synced', changes: { amount: 60 } })).rejects.toThrow(/came through the sync/);
+});
+
+test('update_donation on a manual gift allows amount and date', async () => {
+  const { p } = await run(updateDonationOp, { donationId: 'manual', changes: { amount: 30, donationDate: '2026-10-06' } });
+  expect(p.rows.map((r: any) => [r.field, r.before, r.after])).toEqual([['amount', 25, 30], ['donationDate', '2026-10-05', '2026-10-06']]);
+});
+
+test('update_donation with nothing to change is refused', async () => {
+  await expect(run(updateDonationOp, { donationId: 'manual', changes: { memo: 'old' } })).rejects.toThrow(/Nothing to change/);
+});
+
+test('delete_donation refuses a synced gift', async () => {
+  await expect(run(deleteDonationOp, { donationId: 'synced' })).rejects.toThrow(/cannot be deleted/);
+});
+
+test('delete_donation previews a manual gift and applies DeleteDonationRecord', async () => {
+  const { p, c, apply } = await run(deleteDonationOp, { donationId: 'manual' });
+  expect(p.rows.find((r: any) => r.field === 'amount')).toMatchObject({ before: '25 USD', after: '(deleted)' });
+  await apply();
+  expect(c.calls.at(-1)).toMatchObject({ name: 'DeleteDonationRecord', variables: { accountListId: 'al', id: 'manual' } });
+});
+
+test('a gift this server created counts as manual even with a remoteId', async () => {
+  appendChange({ at: 't', kind: 'add_donation', accountListId: 'al', recordIds: ['x'], input: {}, before: {}, after: [], response: { donation: { id: 'd9' } }, status: 'applied' });
+  const { p } = await run(deleteDonationOp, { donationId: 'd9' });
+  expect(p.rows.length).toBeGreaterThan(0);
 });
