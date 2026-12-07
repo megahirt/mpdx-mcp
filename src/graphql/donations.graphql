@@ -54,3 +54,37 @@ query DonationById($accountListId: ID!, $id: ID!) {
     }
   }
 }
+
+query DonationTarget($accountListId: ID!, $contactId: ID!) {
+  contact(accountListId: $accountListId, id: $contactId) {
+    id
+    name
+    contactDonorAccounts(first: 50) {
+      nodes {
+        donorAccount {
+          id
+          accountNumber
+          displayName
+        }
+      }
+    }
+  }
+}
+
+mutation AttachDonorAccount($accountListId: ID!, $attributes: ContactUpdateInput!) {
+  updateContact(input: { accountListId: $accountListId, attributes: $attributes }) {
+    contact {
+      id
+    }
+  }
+}
+
+mutation CreateDonationRecord($accountListId: ID!, $attributes: DonationCreateInput!) {
+  createDonation(input: { accountListId: $accountListId, attributes: $attributes }) {
+    donation {
+      id
+      remoteId
+      donationDate
+    }
+  }
+}

@@ -60,12 +60,15 @@ export function summarize(donations: Donation[], by: GroupBy): SummaryRow[] {
 export interface DonationArgs {
   accountListId?: string; from: string; to: string;
   contactId?: string; designationAccountId?: string; appealId?: string;
+  /** Filter to these donor accounts directly (skips the contact lookup). */
+  donorAccountIds?: string[];
 }
 
 export async function fetchDonations(client: GqlClient, args: DonationArgs) {
   const accountListId = await resolveAccountListId(client, args.accountListId);
-  let donorAccountId: string[] | undefined;
-  if (args.contactId) {
+  let donorAccountId: string[] | undefined = args.donorAccountIds;
+  if (donorAccountId && !donorAccountId.length) return { donations: [] as Donation[], truncated: false };
+  if (!donorAccountId && args.contactId) {
     const d = await client.request(op('ContactDonorAccountIds'), { accountListId, contactId: args.contactId }, 'ContactDonorAccountIds');
     donorAccountId = d.contact.contactDonorAccounts.nodes.map((n: any) => n.donorAccount.id);
     if (!donorAccountId!.length) return { donations: [] as Donation[], truncated: false };
