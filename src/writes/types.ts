@@ -24,6 +24,8 @@ export interface WriteOp<I> {
   /** Current state of everything the change touches; throws if a record no longer exists. */
   snapshot(c: GqlClient, accountListId: string, i: I): Promise<unknown>;
   preview(i: I, snap: unknown): PreviewRow[];
+  /** Optional: preview every item of this kind in a batch together (batch order); replaces per-item preview. */
+  previewAll?(entries: { i: I; snap: unknown }[]): PreviewRow[][];
   /** `snap` is the snapshot taken at preview time and re-verified unchanged just before applying. */
   apply(c: GqlClient, accountListId: string, i: I, snap: unknown): Promise<unknown>;
 }

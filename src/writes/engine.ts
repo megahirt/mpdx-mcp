@@ -66,7 +66,16 @@ export class WriteEngine {
     const prepared: Prepared[] = [];
     for (const p of parsed) {
       const snapshot = await p.op.snapshot(this.client, accountListId, p.parsed);
-      prepared.push({ ...p, snapshot, fp: fingerprint(snapshot), rows: p.op.preview(p.parsed, snapshot) });
+      prepared.push({ ...p, snapshot, fp: fingerprint(snapshot), rows: [] });
+    }
+    for (const op of new Set(prepared.map((p) => p.op))) {
+      const mine = prepared.filter((p) => p.op === op);
+      if (op.previewAll) {
+        const rows = op.previewAll(mine.map((p) => ({ i: p.parsed, snap: p.snapshot })));
+        mine.forEach((p, n) => { p.rows = rows[n] ?? []; });
+      } else {
+        for (const p of mine) p.rows = op.preview(p.parsed, p.snapshot);
+      }
     }
 
     const confirmationId = randomUUID();

@@ -190,3 +190,16 @@ test('failed and not-attempted items are logged with a status', async () => {
   expect(lines.map((l) => [l.recordIds[0], l.status])).toEqual([['r1', 'applied'], ['r2', 'failed'], ['r3', 'not_attempted']]);
   expect(lines[1].error).toBe('MPDX said no');
 });
+
+test('previewAll sees every item of its kind together, in batch order', async () => {
+  const seen: number[] = [];
+  const op: WriteOp<{ id: string }> = {
+    ...(edit as any), kind: 'add_donation',
+    previewAll: (es) => { seen.push(es.length); return es.map((e, n) => [{ recordId: e.i.id, label: 'x', field: 'n', before: null, after: n }]); },
+  };
+  const r = await new WriteEngine({ client: fakeClient({}), ops: [op, edit] }).preview('al', [
+    { kind: 'add_donation', input: { id: 'r1' } }, e1('r3'), { kind: 'add_donation', input: { id: 'r2' } },
+  ]);
+  expect(seen).toEqual([2]);
+  expect(r.rows.map((x) => [x.recordId, x.after])).toEqual([['r1', 0], ['r3', 9], ['r2', 1]]);
+});
