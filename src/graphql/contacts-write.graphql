@@ -1,0 +1,27 @@
+mutation CreateContactRecord($accountListId: ID!, $attributes: ContactCreateInput!) {
+  createContact(input: { accountListId: $accountListId, attributes: $attributes }) {
+    contact {
+      id
+    }
+  }
+}
+
+mutation CreatePersonRecord($accountListId: ID!, $attributes: PersonCreateInput!) {
+  createPerson(input: { accountListId: $accountListId, attributes: $attributes }) {
+    person {
+      id
+    }
+  }
+}
+
+mutation DeletePersonRecord($accountListId: ID!, $id: ID!) {
+  deletePerson(input: { accountListId: $accountListId, id: $id }) {
+    id
+  }
+}
+
+mutation DeleteContactRecord($accountListId: ID!, $id: ID!) {
+  deleteContact(input: { accountListId: $accountListId, id: $id }) {
+    id
+  }
+}
