@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendChange } from '../../src/writes/changeLog.js';
-import { isManual, createdDonationIds, listDesignationAccounts } from '../../src/tools/donations.js';
+import { isManual, createdDonationIds, listDesignationAccounts, findDonationDuplicates } from '../../src/tools/donations.js';
 import { fakeClient } from '../helpers/fakeClient.js';
 
 beforeEach(() => { process.env.MPDX_MCP_HOME = mkdtempSync(join(tmpdir(), 'mpdx-mcp-')); });
@@ -33,4 +33,47 @@ test('list_designation_accounts returns currency and accounts', async () => {
   expect(await listDesignationAccounts(c, { accountListId: 'al' })).toEqual({
     currency: 'USD', designationAccounts: [{ id: 'da1', name: 'Chris', accountNumber: '123' }],
   });
+});
+
+const g = (id: string, date: string, o: any = {}) => ({
+  id, donationDate: date, remoteId: '1:1', paymentMethod: null, memo: null, motivation: null, appealAmount: null,
+  amount: { amount: 50, currency: 'USD', convertedAmount: 50, convertedCurrency: 'USD' },
+  designationAccount: { id: 'des1', name: 'Chris' }, appeal: null,
+  donorAccount: { id: 'dn1', accountNumber: '1', displayName: 'S', contacts: { nodes: [{ id: 'c1', name: 'Smith' }] } },
+  ...o,
+});
+const manual = { remoteId: null };
+const dupes = async (list: any[]) => {
+  const c = fakeClient({ Donations: (v) => ({ donations: { nodes: list, totalCount: list.length, pageInfo: { hasNextPage: false, endCursor: null } } }) });
+  const r = await findDonationDuplicates(c, { accountListId: 'al', today: new Date('2026-12-07T12:00:00Z') });
+  return { r, c };
+};
+
+test('pairs a manual and a synced gift 14 days apart on the same donor account', async () => {
+  const { r, c } = await dupes([g('m1', '2026-11-01', manual), g('s1', '2026-11-15')]);
+  expect(c.calls[0].variables.donationDate).toEqual({ min: '2024-12-07', max: '2026-12-07' });
+  expect(r.pairs).toHaveLength(1);
+  expect(r.pairs[0]).toMatchObject({ contactName: 'Smith', daysApart: 14, manual: { id: 'm1', amount: 50, currency: 'USD' }, synced: { id: 's1' } });
+  expect(r.truncated).toBe(false);
+});
+
+test('ignores 15 days apart, different donor account, different amount or currency', async () => {
+  const other = { donorAccount: { id: 'dn2', accountNumber: '2', displayName: 'T', contacts: { nodes: [] } } };
+  const { r } = await dupes([
+    g('m1', '2026-11-01', manual), g('s1', '2026-11-16'),
+    g('s2', '2026-11-02', other),
+    g('s3', '2026-11-03', { amount: { amount: 51, currency: 'USD', convertedAmount: 51, convertedCurrency: 'USD' } }),
+    g('s4', '2026-11-04', { amount: { amount: 50, currency: 'CAD', convertedAmount: 37, convertedCurrency: 'USD' } }),
+  ]);
+  expect(r.pairs).toEqual([]);
+});
+
+test('never pairs two synced gifts or two manual gifts', async () => {
+  const { r } = await dupes([g('s1', '2026-11-01'), g('s2', '2026-11-03'), g('m1', '2026-06-01', manual), g('m2', '2026-06-03', manual)]);
+  expect(r.pairs).toEqual([]);
+});
+
+test('a manual gift pairs with only its nearest synced gift; pairs sorted newest first', async () => {
+  const { r } = await dupes([g('m1', '2026-11-10', manual), g('s1', '2026-11-01'), g('s2', '2026-11-12'), g('m0', '2026-05-01', manual), g('s0', '2026-05-02')]);
+  expect(r.pairs.map((p) => [p.manual.id, p.synced.id])).toEqual([['m1', 's2'], ['m0', 's0']]);
 });
