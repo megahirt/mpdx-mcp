@@ -111,7 +111,7 @@ test('rest() 401 → AuthError', async () => {
 
 test('refresh help points at the local build, never npx', () => {
   expect(REFRESH_HELP).not.toMatch(/npx/);
-  expect(REFRESH_HELP).toMatch(/node \/.+\/dist\/index\.js login/);
+  expect(REFRESH_HELP).toMatch(/node \S+[\\/]dist[\\/]index\.js login/);
 });
 
 test('403 is a permission problem, not a token problem', async () => {
