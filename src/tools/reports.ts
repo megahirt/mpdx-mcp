@@ -214,7 +214,7 @@ export const registerReportTools: Registrar = (tool, { client }) => {
   const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
   tool(
     'giving_trends',
-    'Chart-ready giving series by month (default) or year: total, gift count, donors, new donors, lost donors and a rolling 12-month average, optionally broken down by designation or appeal. Meant for charts: when Chris asks to see trends, draw a chart from this data. If truncated is true, totals are incomplete: say so.',
+    'Chart-ready giving series by month (default) or year: total, gift count, donors, new donors, lost donors and a rolling 12-month average, optionally broken down by designation or appeal. Meant for charts: when the user asks to see trends, draw a chart from this data. If truncated is true, totals are incomplete: say so.',
     { ...acct, from: day, to: day, interval: z.enum(['month', 'year']).optional(), breakdown: z.enum(['designation', 'appeal']).optional() },
     (args) => givingTrends(client, args),
   );

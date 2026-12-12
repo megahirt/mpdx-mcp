@@ -6,7 +6,8 @@ import { createClient, type GqlClient } from './api/client.js';
 import { ok, fail, type ToolResult } from './tools/result.js';
 import { readToken } from './auth/token.js';
 import { expiryWarning } from './auth/notices.js';
-import { isExtension } from './runtime.js';
+import { changesAllowed, isExtension } from './runtime.js';
+import { readFileSync } from 'node:fs';
 import { registerAccountTools } from './tools/account.js';
 import { registerQueryTools } from './tools/query.js';
 import { registerContactTools } from './tools/contacts.js';
@@ -28,7 +29,18 @@ export type ToolFn = <S extends ZodRawShape>(
 
 export type Registrar = (tool: ToolFn, deps: Deps) => void;
 
-const registrars: Registrar[] = [registerAccountTools, registerQueryTools, registerContactTools, registerGivingTools, registerIssueTools, registerDonationTools, registerReportTools, registerWriteTools];
+const readRegistrars: Registrar[] = [registerAccountTools, registerQueryTools, registerContactTools, registerGivingTools, registerIssueTools, registerDonationTools, registerReportTools];
+
+/** The version in the nearest package.json (the repo's, or the extension's at its root). */
+function packageVersion(): string {
+  for (const rel of ['../package.json', '../../package.json']) {
+    try {
+      const v = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')).version;
+      if (typeof v === 'string') return v;
+    } catch { /* try the next */ }
+  }
+  return '0.0.0';
+}
 
 /** Runs a tool handler and shapes its result; in the extension, adds a heads-up when the token expires soon. */
 export function wrapHandler(handler: (args: any) => Promise<unknown> | unknown, env: NodeJS.ProcessEnv = process.env) {
@@ -47,11 +59,13 @@ export function wrapHandler(handler: (args: any) => Promise<unknown> | unknown, 
   };
 }
 
-export function buildServer(deps: Deps): McpServer {
-  const server = new McpServer({ name: 'mpdx', version: '0.1.0' });
+export function buildServer(deps: Deps, env: NodeJS.ProcessEnv = process.env): McpServer {
+  const server = new McpServer({ name: 'mpdx', version: packageVersion() });
   const tool: ToolFn = (name, description, shape, handler, annotations = { readOnlyHint: true }) => {
-    server.registerTool(name, { description, inputSchema: shape, annotations }, wrapHandler(handler) as any);
+    server.registerTool(name, { description, inputSchema: shape, annotations }, wrapHandler(handler, env) as any);
   };
+  // In the extension, the tools that change MPDX data exist only when Allow changes is on.
+  const registrars = changesAllowed(env) ? [...readRegistrars, registerWriteTools] : readRegistrars;
   for (const r of registrars) r(tool, deps);
   return server;
 }

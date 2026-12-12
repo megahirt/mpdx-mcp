@@ -40,7 +40,7 @@ test('write tools state the approval rule in their descriptions', async () => {
   for (const name of ['update_contact', 'update_person', 'update_address', 'mark_not_duplicate', 'merge_contacts', 'merge_people', 'preview_batch', 'apply_batch']) {
     const t = tools.find((x) => x.name === name)!;
     expect(t, name).toBeTruthy();
-    expect(t.description).toContain("wait for Chris's explicit yes");
+    expect(t.description).toContain('wait for their explicit yes');
     expect(t.annotations?.readOnlyHint).toBe(false);
   }
 });
@@ -104,7 +104,7 @@ test('all v2 tools are registered and v2 write tools carry the approval rule', a
     'create_contact', 'add_person', 'delete_person', 'delete_contact', 'lapsed_donors', 'giving_trends']) expect(names, n).toContain(n);
   for (const n of ['add_donation', 'update_donation', 'delete_donation', 'create_contact', 'add_person', 'delete_person', 'delete_contact']) {
     const t = tools.find((x) => x.name === n)!;
-    expect(t.description, n).toContain("wait for Chris's explicit yes");
+    expect(t.description, n).toContain('wait for their explicit yes');
     expect(t.annotations?.readOnlyHint, n).toBe(false);
   }
   for (const n of ['find_donation_duplicates', 'list_designation_accounts', 'lapsed_donors', 'giving_trends']) {

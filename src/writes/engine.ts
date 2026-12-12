@@ -7,7 +7,7 @@ export const FIELD_BATCH_CAP = 100;
 export const MERGE_BATCH_CAP = 25;
 export const CONFIRMATION_TTL_MS = 30 * 60 * 1000;
 
-const FRESH = 'Make a fresh preview and ask Chris again.';
+const FRESH = 'Make a fresh preview and ask the user again.';
 
 function stable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(stable);
