@@ -1,7 +1,9 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readToken } from '../auth/token.js';
-import { isExpired } from '../auth/jwt.js';
+import { decodeJwtExp, isExpired } from '../auth/jwt.js';
+import { refreshSteps } from '../auth/notices.js';
+import { isExtension } from '../runtime.js';
 
 export const DEFAULT_URL = 'https://api.mpdx.org/graphql';
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -13,8 +15,10 @@ export type AuthErrorKind = 'missing' | 'expired' | 'rejected';
 
 export class AuthError extends Error {
   kind: AuthErrorKind;
-  constructor(reason = 'Your MPDX token is missing, expired or was rejected.', kind: AuthErrorKind = 'rejected') {
-    super(`${reason} ${REFRESH_HELP}`);
+  constructor(reason = 'Your MPDX token is missing, expired or was rejected.', kind: AuthErrorKind = 'rejected', expiredOn?: Date | null) {
+    // In the extension, a reason from the token box (e.g. a bad paste) leads the steps; the generic ones are implied by the heading.
+    const pasteProblem = kind === 'missing' && reason !== 'No MPDX token is saved.' ? `${reason}\n\n` : '';
+    super(isExtension() ? `${pasteProblem}${refreshSteps(kind, expiredOn)}` : `${reason} ${REFRESH_HELP}`);
     this.name = 'AuthError';
     this.kind = kind;
   }
@@ -61,7 +65,7 @@ export function createClient(opts: ClientOptions = {}): GqlClient {
   async function authToken(): Promise<string> {
     const token = await getToken();
     if (!token) throw new AuthError('No MPDX token is saved.', 'missing');
-    if (isExpired(token)) throw new AuthError('Your MPDX token has expired.', 'expired');
+    if (isExpired(token)) throw new AuthError('Your MPDX token has expired.', 'expired', decodeJwtExp(token));
     return token;
   }
 
