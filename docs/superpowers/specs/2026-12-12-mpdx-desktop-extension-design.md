@@ -51,7 +51,7 @@ Chris chose:
   - Token-refresh messages (`REFRESH_HELP`, `LOGIN_COMMAND` in `src/api/client.ts`) tell the user to run a Terminal command.
   - State lives in `~/.mpdx-mcp` (config, change log), via `os.homedir()`: works on Windows as is.
 - **Untested account shapes**: only Chris's account (one account list, one designation account, one organization, USD) has been used. Several account lists or designation accounts already produce "pick one" errors rather than guesses, and the default account list can be set with `set_default_account_list`.
-- **Repository**: `github.com/megahirt/mpdx-mcp`, currently private. Commit author email is `chris@hirtfamily.net` on every commit. One design doc line contains a personal figure ("4,988 gifts since 2021 on Chris's account"). No tokens or donor data are in the repository.
+- **Repository**: `github.com/megahirt/mpdx-mcp`, currently private. Commit author email is `chris@hirtfamily.net` on every commit. One design doc line contains a personal gift count. No tokens or donor data are in the repository.
 - MPDX tokens expire (Chris's: about every few weeks); users get a new one from `https://mpdx.org/api/auth/session` (`user.apiToken`) while logged in to mpdx.org.
 
 ## Approaches considered
