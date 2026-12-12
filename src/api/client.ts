@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getToken as keychainGetToken } from '../auth/keychain.js';
+import { readToken } from '../auth/token.js';
 import { isExpired } from '../auth/jwt.js';
 
 export const DEFAULT_URL = 'https://api.mpdx.org/graphql';
@@ -9,10 +9,14 @@ export const LOGIN_COMMAND = `node ${resolve(projectRoot, 'dist', 'index.js')} l
 export const REFRESH_HELP =
   `Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, copy \`user.apiToken\`, then run \`${LOGIN_COMMAND}\` in a terminal.`;
 
+export type AuthErrorKind = 'missing' | 'expired' | 'rejected';
+
 export class AuthError extends Error {
-  constructor(reason = 'Your MPDX token is missing, expired or was rejected.') {
+  kind: AuthErrorKind;
+  constructor(reason = 'Your MPDX token is missing, expired or was rejected.', kind: AuthErrorKind = 'rejected') {
     super(`${reason} ${REFRESH_HELP}`);
     this.name = 'AuthError';
+    this.kind = kind;
   }
 }
 
@@ -49,15 +53,15 @@ function redactor(token: string): (s: string) => string {
 const isMutation = (query: string) => /^\s*mutation\b/.test(query.replace(/^\s*(#.*\n\s*)*/, ''));
 
 export function createClient(opts: ClientOptions = {}): GqlClient {
-  const getToken = opts.getToken ?? (() => keychainGetToken());
+  const getToken = opts.getToken ?? (() => readToken());
   const doFetch = opts.fetch ?? fetch;
   const url = opts.url ?? process.env.MPDX_API_URL ?? DEFAULT_URL;
   const restBase = url.replace(/\/graphql\/?$/, '/api/v2/');
 
   async function authToken(): Promise<string> {
     const token = await getToken();
-    if (!token) throw new AuthError('No MPDX token is saved.');
-    if (isExpired(token)) throw new AuthError('Your MPDX token has expired.');
+    if (!token) throw new AuthError('No MPDX token is saved.', 'missing');
+    if (isExpired(token)) throw new AuthError('Your MPDX token has expired.', 'expired');
     return token;
   }
 
@@ -78,7 +82,7 @@ export function createClient(opts: ClientOptions = {}): GqlClient {
       if (res.status >= 500 && !last) continue;
       break;
     }
-    if (res!.status === 401 || res!.status === 403) throw new AuthError('MPDX rejected your token.');
+    if (res!.status === 401 || res!.status === 403) throw new AuthError('MPDX rejected your token.', 'rejected');
     return res!;
   }
 
@@ -110,7 +114,7 @@ export function createClient(opts: ClientOptions = {}): GqlClient {
       if (body.errors?.length) {
         const errs = body.errors.map((e) => ({ message: redact(String(e.message)), path: e.path }));
         if (errs.some((e) => /unauthori[sz]ed|not authenticated|expired token/i.test(e.message)) && !body.data) {
-          throw new AuthError('MPDX rejected your token.');
+          throw new AuthError('MPDX rejected your token.', 'rejected');
         }
         throw new ApiError(`MPDX error${label}: ${errs.map((e) => e.message).join('; ')}`, {
           operationName,

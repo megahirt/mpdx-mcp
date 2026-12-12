@@ -19,6 +19,7 @@ test('whoami returns user, account lists and token expiry', async () => {
     accountLists: [{ id: 'al1', name: 'Ours', currency: 'USD' }],
     defaultAccountListId: null,
     tokenExpiresAt: new Date(1_800_000_000_000).toISOString(),
+    changesAllowed: true,
   });
 });
 

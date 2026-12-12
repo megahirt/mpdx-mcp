@@ -1,20 +1,22 @@
 import { z } from 'zod';
 import type { GqlClient } from '../api/client.js';
 import { decodeJwtExp } from '../auth/jwt.js';
-import { getToken } from '../auth/keychain.js';
+import { readToken } from '../auth/token.js';
+import { changesAllowed } from '../runtime.js';
 import { listAccountLists, readConfig, writeConfig } from '../config.js';
 import { op } from '../graphql/ops.js';
 import type { Registrar } from '../server.js';
 
-export async function whoami(client: GqlClient, readToken: () => Promise<string | null> = () => getToken()) {
+export async function whoami(client: GqlClient, getToken: () => Promise<string | null> = () => readToken()) {
   const d = await client.request(op('Whoami'), {}, 'Whoami');
-  const token = await readToken();
+  const token = await getToken();
   const exp = token ? decodeJwtExp(token) : null;
   return {
     user: d.user,
     accountLists: d.accountLists.nodes,
     defaultAccountListId: readConfig().defaultAccountListId ?? null,
     tokenExpiresAt: exp ? exp.toISOString() : null,
+    changesAllowed: changesAllowed(),
   };
 }
 
