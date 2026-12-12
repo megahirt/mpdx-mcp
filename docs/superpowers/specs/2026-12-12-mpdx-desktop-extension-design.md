@@ -66,11 +66,27 @@ Chris chose:
 
 - New order for finding the token: the `MPDX_TOKEN` environment variable (set by the extension from its settings box) → the macOS Keychain (Chris's existing setup) → none.
 - On Windows/Linux, or when the Keychain isn't available, the Keychain step is skipped without error.
-- The expired/missing-token messages depend on where the server is running:
-  - **In the extension** (`MPDX_TOKEN` was provided, or an `MPDX_MCP_EXTENSION=1` env var set by the manifest): "Your MPDX token has expired. Log in at mpdx.org, open https://mpdx.org/api/auth/session, copy `user.apiToken`, and paste it into Claude → Settings → Extensions → MPDX for Claude → MPDX token." (Exact Settings path confirmed during the build.)
-  - **Otherwise**: the current Terminal `login` instructions.
-- `whoami` keeps reporting when the token expires, so Claude can warn ahead of time.
-- **If Claude Desktop does not let users change the token after install** (checked during the build): the fallback is to reinstall the same `.mcpb`, which asks for the token again. The expired-token message and the README describe whichever path actually works; no other token store is added. *(Builder call.)*
+- The Terminal (non-extension) messages stay as they are today.
+
+### Refreshing an expired token (extension)
+
+Chris's requirement: an easy way to update the expired token in the extension's settings dialog. The extension tells the user when the token has expired, links to the MPDX token page and to the settings dialog, and gives simple instructions.
+
+- **Changing the token in Settings is a requirement**, not a nice-to-have: the user opens the extension's settings, replaces the token, saves, and the next tool call uses it. The first build task checks this in Claude Desktop on macOS. If Desktop cannot edit `user_config` after install, or does not restart the server with the new value, **stop and come back to Chris** before building further; no fallback is chosen in advance.
+- **Paste anything from the token page.** The token box accepts either the bare token or the whole page copied from `https://mpdx.org/api/auth/session` (Cmd/Ctrl-A, Cmd/Ctrl-C). The server extracts `user.apiToken` when the value is JSON, strips surrounding quotes and whitespace, and otherwise uses the value as is. That way the instructions don't need "find apiToken and copy just that value". The same parsing applies to `login` in the Terminal.
+- **Notice when expired or missing.** Every tool call that needs MPDX returns this instead of data (Markdown, so Claude shows the links):
+
+  > **Your MPDX token has expired** (on <date>). To keep going:
+  > 1. Make sure you're logged in at [mpdx.org](https://mpdx.org), then open **[the MPDX token page](https://mpdx.org/api/auth/session)**.
+  > 2. Select everything on that page and copy it.
+  > 3. Open **<settings link or path>**, paste it into **MPDX token**, and save.
+  > 4. Ask me again.
+
+  A missing token gets the same steps under "**MPDX isn't connected yet**".
+- **Warning before it expires.** When the token expires within 3 days, tool results still return data but add one line at the top: "Your MPDX token expires on <date>. [Get a new one](https://mpdx.org/api/auth/session) and paste it in <settings link or path> to avoid interruption." `whoami` reports the expiry date, as today.
+- **The settings link.** If Claude Desktop supports a link that opens the extension's settings directly (a `claude://` URL or similar), use it; the build checks for one. If not, the message gives the exact click path (e.g. "Claude menu → Settings → Extensions → MPDX for Claude → Configure"), confirmed in the current Desktop on Mac and by the Windows tester. Nothing in the message is guessed.
+- **What the server can't do:** an MCP server can only speak through tool results. It cannot pop up a notification or open a window on its own, so the notice appears the next time Claude uses an MPDX tool.
+- Tests: expired, missing and soon-to-expire tokens produce the three messages with both links; pasting the full session JSON, a quoted token or a bare token all yield the token; a value that is JSON without `user.apiToken` gives a clear "that doesn't look like the token page" message.
 
 ### Extension package
 
@@ -126,11 +142,12 @@ Done once, **before the first version tag** (friends can't download from a priva
 At the top of the README, for non-developers:
 1. Download the latest `.mcpb` from the Releases page.
 2. Double-click it (or drag it into Claude Desktop) and confirm.
-3. Log in at mpdx.org, open `https://mpdx.org/api/auth/session`, find `"apiToken"`, and copy the long value (a screenshot shows where).
+3. Log in at mpdx.org, open `https://mpdx.org/api/auth/session`, select everything on the page and copy it.
 4. Paste it into the **MPDX token** box. Start a new chat and ask, e.g., "Who are my lapsed donors?"
-5. When Claude says the token expired, repeat step 3 and paste the new token in Settings → Extensions.
+5. When Claude says the token expired, follow its links: copy the token page again and paste it into the extension's settings.
 
 Plus:
+- **Changing the token**: the exact settings path, with a screenshot.
 - **Updating**: install the new `.mcpb` over the old one.
 - **Safety**: "Allow once" on change tools, and nothing changes without your yes.
 - **Unofficial notice**.
