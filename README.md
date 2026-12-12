@@ -19,11 +19,11 @@ It works in the **Claude Desktop app** on Mac and Windows. It does not work on c
 
 ## When your token expires
 
-MPDX tokens expire every few weeks. Claude warns you a few days before, and when it has expired it shows you the steps with links. In short: log in at mpdx.org, open [mpdx.org/api/auth/session](https://mpdx.org/api/auth/session), copy everything, then open **Claude → Settings → Extensions → MPDX for Claude**, paste it into **MPDX token**, and save. No reinstall needed.
+MPDX tokens expire every few weeks. Claude warns you a few days before, and when it has expired it shows you the steps with links. In short: log in at mpdx.org, open [mpdx.org/api/auth/session](https://mpdx.org/api/auth/session), copy everything, then open **Settings → Extensions → MPDX for Claude** in Claude Desktop, paste it into **MPDX token**, and save. No reinstall needed.
 
 ## Letting Claude make changes
 
-Out of the box Claude can only read your MPDX data. To let it fix things (edit contacts and gifts, merge duplicates, add gifts that didn't come through the sync), open **Claude → Settings → Extensions → MPDX for Claude**, switch on **Allow changes**, and start a new chat.
+Out of the box Claude can only read your MPDX data. To let it fix things (edit contacts and gifts, merge duplicates, add gifts that didn't come through the sync), open **Settings → Extensions → MPDX for Claude** in Claude Desktop, switch on **Allow changes**, and start a new chat.
 
 Even then, nothing changes without you: Claude first shows a preview of exactly what will change, and applies it only after you say yes in the chat. When Claude Desktop asks whether to allow a change tool, choose **Allow once** so you approve each one. A record of every change is kept on your computer (see [PRIVACY.md](PRIVACY.md)).
 

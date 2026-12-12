@@ -15,3 +15,12 @@ test('broken JSON', () => expect(() => parseTokenInput('{"user":')).toThrow(/doe
 test('garbage text', () => expect(() => parseTokenInput('hello there')).toThrow(/doesn't look like an MPDX token/));
 test('empty', () => expect(() => parseTokenInput('  ')).toThrow(/empty/i));
 test('errors are TokenInputError', () => expect(() => parseTokenInput('')).toThrow(TokenInputError));
+
+test('a paste from a browser JSON viewer (tree text with labels) still yields the token', () => {
+  const firefox = `JSON\tRaw Data\tHeaders\nSave\tCopy\tCollapse All\tExpand All\tFilter JSON\nuser:\t\nname:\t"A B"\napiToken:\t"${t}"\nexpires:\t"2026-12-23"`;
+  expect(parseTokenInput(firefox)).toBe(t);
+  const chrome = `Pretty-print\n{"user":{"apiToken":"${t}"},"expires":"x"}`;
+  expect(parseTokenInput(chrome)).toBe(t);
+});
+test('a "apiToken": "…" fragment yields the token', () => expect(parseTokenInput(`"apiToken": "${t}",`)).toBe(t));
+test('a viewer paste while logged out says to log in', () => expect(() => parseTokenInput('user:\napiToken:\tnull\nexpires: "x"')).toThrow(/log in/i));

@@ -4,10 +4,13 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { packVersion } from './pack-version.mjs';
 
 const STAGE = '.pack';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-const out = `mpdx-for-claude-${pkg.version}.mcpb`;
+// MPDX_PACK_VERSION: the release tag, e.g. v0.3.0-beta.1 (set by the release workflow).
+const version = packVersion(pkg.version, process.env.MPDX_PACK_VERSION?.replace(/^v/, ''));
+const out = `mpdx-for-claude-${version}.mcpb`;
 
 /** Every tool the server can offer (changes allowed), with the first sentence of its description. */
 async function toolList() {
@@ -29,11 +32,12 @@ rmSync(out, { force: true });
 mkdirSync(STAGE);
 cpSync('dist', `${STAGE}/server`, { recursive: true });
 for (const f of ['icon.png', 'LICENSE', 'package-lock.json']) cpSync(f, `${STAGE}/${f}`);
-const { devDependencies, scripts, bin, directories, ...runtimePkg } = pkg;
+const { devDependencies, scripts, bin, directories, ...rest } = pkg;
+const runtimePkg = { ...rest, version };
 writeFileSync(`${STAGE}/package.json`, JSON.stringify(runtimePkg, null, 2) + '\n');
 
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
-manifest.version = pkg.version;
+manifest.version = version;
 manifest.tools = await toolList();
 writeFileSync(`${STAGE}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
 

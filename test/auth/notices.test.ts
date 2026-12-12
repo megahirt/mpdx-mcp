@@ -67,3 +67,7 @@ test('in the extension, a bad paste says what was wrong, then the steps', async 
   const c = createClient({ fetch: okFetch });
   await expect(c.request('query Q { x }')).rejects.toThrow(/^That page has no token\.[\s\S]*isn't connected yet[\s\S]*4\. Ask me again\./);
 });
+
+test('the settings hint links to Claude Settings and spells out the rest of the path', () => {
+  expect(SETTINGS_HINT).toBe('[Claude Settings](claude://claude.ai/settings/extensions) → **Extensions** → **MPDX for Claude**');
+});
