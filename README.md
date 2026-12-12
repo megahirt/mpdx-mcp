@@ -82,17 +82,17 @@ node dist/index.js whoami
 **Claude Code:**
 
 ```bash
-claude mcp add mpdx -s user -- node /Users/chris/src/mpdx-api/dist/index.js
+claude mcp add mpdx -s user -- node /path/to/mpdx-mcp/dist/index.js
 ```
 
-**Claude Desktop:** add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, then restart Claude Desktop. Use the full path to `node`, since Claude Desktop doesn't load your shell's PATH (find it with `which node`).
+**Claude Desktop:** add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, then restart Claude Desktop. Use the full path to `node`, since Claude Desktop doesn't load your shell's PATH (find it with `which node`). Replace `/path/to/mpdx-mcp` with where you cloned this repository.
 
 ```json
 {
   "mcpServers": {
     "mpdx": {
-      "command": "/Users/chris/.nvm/versions/node/v24.11.1/bin/node",
-      "args": ["/Users/chris/src/mpdx-api/dist/index.js"]
+      "command": "/full/path/to/node",
+      "args": ["/path/to/mpdx-mcp/dist/index.js"]
     }
   }
 }

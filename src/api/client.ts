@@ -86,7 +86,10 @@ export function createClient(opts: ClientOptions = {}): GqlClient {
       if (res.status >= 500 && !last) continue;
       break;
     }
-    if (res!.status === 401 || res!.status === 403) throw new AuthError('MPDX rejected your token.', 'rejected');
+    if (res!.status === 401) throw new AuthError('MPDX rejected your token.', 'rejected');
+    if (res!.status === 403) {
+      throw new ApiError(`MPDX says your account doesn't have permission to do that${label}. Your token is fine; this is about what your MPDX account can access.`);
+    }
     return res!;
   }
 
