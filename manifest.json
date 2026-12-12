@@ -1,0 +1,51 @@
+{
+  "manifest_version": "0.3",
+  "name": "mpdx-for-claude",
+  "display_name": "MPDX for Claude (unofficial)",
+  "version": "0.0.0",
+  "description": "Ask Claude about your MPDX donors and gifts, find lapsed donors and duplicates, and (if you allow it) clean up your data.",
+  "long_description": "An unofficial connector between Claude Desktop and your MPDX account. It is not made by, endorsed by or affiliated with Cru or MPDX.\n\nIt runs on your own computer and talks only to MPDX's API, using your own MPDX token. Nothing is sent to the author.\n\nBy default it can only read: ask about donors, gifts, giving trends, lapsed donors and data problems. Switch on **Allow changes** to let Claude edit contacts and gifts, merge duplicates and add hand-entered gifts. Every change is shown to you as a preview first and happens only after you say yes in the chat.\n\nYour MPDX token expires every few weeks. When it does, Claude tells you how to paste a new one into this extension's settings.",
+  "author": { "name": "Chris Hirt" },
+  "repository": { "type": "git", "url": "https://github.com/megahirt/mpdx-mcp" },
+  "homepage": "https://github.com/megahirt/mpdx-mcp",
+  "documentation": "https://github.com/megahirt/mpdx-mcp#readme",
+  "support": "https://github.com/megahirt/mpdx-mcp/issues",
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": ["mpdx", "donors", "fundraising", "ministry partners"],
+  "privacy_policies": ["https://github.com/megahirt/mpdx-mcp/blob/main/PRIVACY.md"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js", "serve"],
+      "env": {
+        "MPDX_TOKEN": "${user_config.mpdx_token}",
+        "MPDX_ALLOW_CHANGES": "${user_config.allow_changes}",
+        "MPDX_MCP_EXTENSION": "1"
+      }
+    }
+  },
+  "user_config": {
+    "mpdx_token": {
+      "type": "string",
+      "title": "MPDX token",
+      "description": "Log in at mpdx.org, open https://mpdx.org/api/auth/session, select everything on that page, copy it and paste it here.",
+      "required": true,
+      "sensitive": true
+    },
+    "allow_changes": {
+      "type": "boolean",
+      "title": "Allow changes",
+      "description": "Off: Claude can only read and report. On: Claude can add, edit, delete and merge records, always after showing you a preview and getting your yes in the chat.",
+      "required": false,
+      "default": false
+    }
+  },
+  "tools": [],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=20.0.0" }
+  }
+}
