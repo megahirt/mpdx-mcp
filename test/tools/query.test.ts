@@ -20,7 +20,7 @@ test('rejects unparseable text', () => expect(() => assertReadOnly('query {', sc
 
 test('injects resolved accountListId when the query declares it', async () => {
   const c = fakeClient({ C: (v) => ({ echo: v }) });
-  process.env.MPDX_MCP_HOME = (await import('node:fs')).mkdtempSync('/tmp/mpdx-q-');
+  process.env.MPDX_MCP_HOME = (await import('node:fs')).mkdtempSync((await import('node:path')).join((await import('node:os')).tmpdir(), 'mpdx-q-'));
   const r: any = await runQuery(c, { query: 'query C($accountListId: ID!) { contacts(accountListId: $accountListId) { totalCount } }', accountListId: 'al9' });
   expect(r.data.echo).toEqual({ accountListId: 'al9' });
 });

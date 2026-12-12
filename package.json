@@ -1,16 +1,17 @@
 {
   "name": "mpdx-mcp",
-  "version": "0.1.0",
-  "description": "Personal MCP server for MPDX",
+  "version": "0.3.0",
+  "description": "MPDX for Claude: an unofficial MCP server and Claude Desktop extension for MPDX",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && mkdir -p dist/schema dist/graphql && cp src/schema/schema.graphql dist/schema/ && cp src/graphql/*.graphql dist/graphql/ && chmod +x dist/index.js",
+    "build": "tsc -p tsconfig.json && node scripts/build-assets.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "dev": "tsx src/index.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "pack": "npm run build && node scripts/pack.mjs"
   },
   "type": "module",
   "dependencies": {
@@ -19,6 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@modelcontextprotocol/inspector": "^2.13.0",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
@@ -31,5 +33,11 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "license": "MIT",
+  "author": "Chris Hirt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/megahirt/mpdx-mcp"
   }
 }

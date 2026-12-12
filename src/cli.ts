@@ -1,8 +1,8 @@
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { setToken, deleteToken } from './auth/keychain.js';
+import { parseTokenInput } from './auth/tokenInput.js';
 import { decodeJwtExp, isExpired } from './auth/jwt.js';
-import { REFRESH_HELP } from './api/client.js';
 import { fetchSchema } from './schemaFetch.js';
 import { serve } from './server.js';
 import { createClient } from './api/client.js';
@@ -17,13 +17,12 @@ async function promptHidden(question: string): Promise<string> {
   const answer = await new Promise<string>((resolve) => rl.question('', resolve));
   rl.close();
   process.stdout.write('\n');
-  return answer.trim().replace(/^"|"$/g, '');
+  return answer;
 }
 
 async function login(): Promise<void> {
-  console.log(REFRESH_HELP.replace(/, then run .*$/, ' and paste it below.'));
-  const token = await promptHidden('MPDX API token: ');
-  if (!token) throw new Error('No token entered.');
+  console.log('Log in at https://mpdx.org, open https://mpdx.org/api/auth/session, and paste below either the whole page or just the apiToken value.');
+  const token = parseTokenInput(await promptHidden('MPDX token page or token: '));
   if (isExpired(token)) throw new Error('That token has already expired. Copy a fresh one.');
   await setToken(token);
   const exp = decodeJwtExp(token);

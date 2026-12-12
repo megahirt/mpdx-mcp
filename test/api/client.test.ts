@@ -111,5 +111,15 @@ test('rest() 401 → AuthError', async () => {
 
 test('refresh help points at the local build, never npx', () => {
   expect(REFRESH_HELP).not.toMatch(/npx/);
-  expect(REFRESH_HELP).toMatch(/node \/.+\/dist\/index\.js login/);
+  expect(REFRESH_HELP).toMatch(/node \S+[\\/]dist[\\/]index\.js login/);
+});
+
+test('403 is a permission problem, not a token problem', async () => {
+  const err = await client(async () => json({}, 403)).request('query Q { ok }', {}, 'Q').catch((e) => e);
+  expect(err).toBeInstanceOf(ApiError);
+  expect(err).not.toBeInstanceOf(AuthError);
+  expect(err.message).toMatch(/doesn't have permission.*\(Q\).*token is fine/);
+  const restErr = await client(async () => json({}, 403)).rest('DELETE', 'contacts/1').catch((e) => e);
+  expect(restErr).toBeInstanceOf(ApiError);
+  expect(restErr.message).toMatch(/doesn't have permission/);
 });

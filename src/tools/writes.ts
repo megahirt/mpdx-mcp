@@ -9,7 +9,7 @@ import type { WriteKind, WriteOp } from '../writes/types.js';
 import type { Registrar } from '../server.js';
 
 export const APPROVAL_RULE =
-  "Show the preview to Chris and wait for Chris's explicit yes in chat before calling again with confirmationId.";
+  'Show the preview to the user and wait for their explicit yes in chat before calling again with confirmationId.';
 
 const WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
 
