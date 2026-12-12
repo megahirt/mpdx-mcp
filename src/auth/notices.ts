@@ -4,9 +4,9 @@ export const TOKEN_PAGE = 'https://mpdx.org/api/auth/session';
 export const MPDX_HOME = 'https://mpdx.org';
 /**
  * Where the extension's settings are in Claude Desktop. The link opens Claude's Settings (checked in Desktop;
- * no link opens the Extensions tab itself), so the rest of the path is spelled out.
+ * no link opens the Plugins tab itself), so the rest of the path is spelled out.
  */
-export const SETTINGS_HINT = '[Claude Settings](claude://claude.ai/settings/extensions) → **Extensions** → **MPDX for Claude**';
+export const SETTINGS_HINT = '[Claude Settings](claude://claude.ai/settings/extensions) → **Plugins** → **MPDX for Claude** (under Connectors)';
 const WARN_WITHIN_MS = 3 * 86_400_000;
 
 export type TokenProblem = 'missing' | 'expired' | 'rejected';
