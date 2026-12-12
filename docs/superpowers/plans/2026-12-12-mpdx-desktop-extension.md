@@ -29,7 +29,7 @@
 1. A token pasted with a trailing newline, surrounding quotes, or as the whole session JSON (possibly pretty-printed, possibly with `user.apiToken` null because the user is logged out) — must yield the token or a clear "log in at mpdx.org first" message, never a cryptic GraphQL 401. Tests in Task 2.
 2. `MPDX_ALLOW_CHANGES` values Desktop actually sends for a boolean (`"true"`, `"false"`, `""`, or unexpanded `"${user_config.allow_changes}"` when unset) — only exactly `"true"` (case-insensitive) enables changes. Tests in Task 3.
 3. Unexpanded `MPDX_TOKEN="${user_config.mpdx_token}"` or an empty string (setting left blank) is treated as "missing", producing the "MPDX isn't connected yet" notice. Tests in Task 3.
-4. Windows: Keychain lookup must not be attempted (no `/usr/bin/security`), `~/.mpdx-mcp` resolves under the user profile, and build/pack scripts use no POSIX commands. Tests in Tasks 3 and 7; Windows CI in Task 7.
+4. Windows: Keychain lookup must not be attempted (no `/usr/bin/security`), `~/.mpdx-mcp` resolves under the user profile, and build/pack scripts use no POSIX commands. Tests in Tasks 3 and 6; Windows CI in Task 7.
 5. A token that MPDX rejects (401) while not expired (revoked by logging out) gets the same refresh steps as an expired one. Test in Task 4.
 
 ---
