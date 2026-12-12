@@ -69,5 +69,5 @@ test('in the extension, a bad paste says what was wrong, then the steps', async 
 });
 
 test('the settings hint links to Claude Settings and spells out the rest of the path', () => {
-  expect(SETTINGS_HINT).toBe('[Claude Settings](claude://claude.ai/settings/extensions) → **Extensions** → **MPDX for Claude**');
+  expect(SETTINGS_HINT).toBe('[Claude Settings](claude://claude.ai/settings/extensions) → **Plugins** → **MPDX for Claude** (under Connectors)');
 });
