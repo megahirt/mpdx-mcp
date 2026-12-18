@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/banner.png" alt="MPDX for Claude (unofficial): ask about your donors in plain English. Works with MPDX." width="100%"></p>
+
 # MPDX for Claude (unofficial)
 
 Ask Claude about your MPDX donors and gifts in plain English: who has stopped giving, how giving is trending, which contacts are duplicates, what data needs cleaning up. If you allow it, Claude can also make the fixes for you, always showing you exactly what will change and waiting for your yes.
